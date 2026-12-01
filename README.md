@@ -1,0 +1,35 @@
+# Aurora 2024 — Creador de Personajes D&D 5.5e / 2024
+
+Aplicación de escritorio inspirada en **Aurora Character Builder**, diseñada exclusivamente para **D&D 5.5e / Edición 2024** utilizando los datos estructurados de **https://5e.tools** (incluyendo *D&D Beyond Drops*).
+
+## Requisitos e instalación
+
+Requiere **Python 3.10+**. Instala las dependencias con:
+```powershell
+pip install -r requirements.txt
+```
+
+## Cómo iniciar la aplicación
+
+Haz doble clic en:
+- **`Iniciar Aurora 2024.bat`** *(abre la ventana nativa de escritorio sin consola)*
+
+O desde terminal:
+```powershell
+python app.py
+```
+*(Opcional: `python app.py --browser` para abrir en tu navegador web predeterminado).*
+
+## Características incluidas
+- **Compendio D&D 2024 de 5e.tools + D&D Beyond Drops**:
+  - **45 Especies** (`XPHB`, `EFA`, `LFL`, `RHW`, `ABH`, etc.) con linajes élficos/infernales, ancestros dracónicos/gigantes y dote versátil de Humano.
+  - **75 Trasfondos** con mejoras de característica 2024 (`+2/+1` o `+1/+1/+1`) y dotes de origen automáticas (incluyendo *Pact Seeker* y dotes de pacto planar).
+  - **Clases Oficiales 2024 (Niveles 1–20)** y **87 Subclases** actualizadas, con menús integrados de **Maestrías de Armas (*Weapon Mastery*)**, **Estilos de Pelea**, **Invocaciones Sobrenaturales**, **Metamagia**, **Maniobras**, **Pericia (*Expertise*)**, **Órdenes Divinas/Primigenias** y sub-opciones anidadas (*Pact of the Tome*, *Lessons of the First Ones*, *Magic Initiate*, etc.).
+  - **225 Dotes 2024** (*Origin*, *General*, *Fighting Style*, *Epic Boon*, *Planar Pact*, *Dragonmark*, *Dark Gifts*) y cálculo automático de fórmulas especiales de CA (como *Infernal Bulwark*, *Armor of Shadows*, *College of Dance*, *Draconic Sorcery*, etc.).
+  - **1.024 Objetos y Equipo** (armas con maestría, armaduras, escudos, equipo mundano y objetos mágicos 2024 con sintonización).
+  - **525 Conjuros 2024** filtrables por lista de clase, nivel, escuela, ritual y concentración.
+- **Triple sistema organizado de guardado y exportación (`characters/`)**:
+  - `characters/saves/` — Personajes editables (`.aurora2024.json`).
+  - `characters/pdfs/` — Hojas de personaje multipágina listas para mesa (`.pdf`).
+  - `characters/roll20/` — Archivos `.json` (`schema_version: 3`, hoja oficial D&D 5e v4.21) 100% compatibles para importar directamente en **Roll20**.
+  - Integración automática con la galería de retratos de Aurora (`Documents\5e Character Builder\portraits`) y retratos personalizados (`characters/portraits/`).

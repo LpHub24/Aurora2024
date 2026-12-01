@@ -1,0 +1,408 @@
+"""
+FastAPI local backend for Aurora 2024 (D&D 5.5e / 2024 Character Builder).
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import uuid
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+DATA_DIR = ROOT_DIR / "data"
+FRONTEND_DIR = ROOT_DIR / "frontend"
+COMPENDIUM_PATH = DATA_DIR / "compendium_2024.json"
+
+AURORA_DOCS_BASE = Path.home() / "Documents" / "5e Character Builder"
+AURORA_PORTRAITS_DIR = AURORA_DOCS_BASE / "portraits"
+
+CHARACTERS_ROOT = ROOT_DIR / "characters"
+CHARACTERS_DIR = CHARACTERS_ROOT / "saves"
+EXPORTS_DIR = CHARACTERS_ROOT / "pdfs"
+ROLL20_DIR = CHARACTERS_ROOT / "roll20"
+LOCAL_PORTRAITS_DIR = CHARACTERS_ROOT / "portraits"
+
+CHARACTERS_DIR.mkdir(parents=True, exist_ok=True)
+EXPORTS_DIR.mkdir(parents=True, exist_ok=True)
+ROLL20_DIR.mkdir(parents=True, exist_ok=True)
+LOCAL_PORTRAITS_DIR.mkdir(parents=True, exist_ok=True)
+
+app = FastAPI(title="Aurora 2024 - D&D 5.5e Character Builder", version="1.0.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+_COMPENDIUM_CACHE: dict[str, Any] | None = None
+
+
+def get_compendium(reload_disk: bool = False) -> dict[str, Any]:
+    global _COMPENDIUM_CACHE
+    if _COMPENDIUM_CACHE is not None and not reload_disk:
+        return _COMPENDIUM_CACHE
+    if not COMPENDIUM_PATH.exists():
+        from scripts.sync_5etools import build_compendium
+        _COMPENDIUM_CACHE = build_compendium(force_refresh=False)
+        return _COMPENDIUM_CACHE
+    _COMPENDIUM_CACHE = json.loads(COMPENDIUM_PATH.read_text(encoding="utf-8"))
+    return _COMPENDIUM_CACHE
+
+
+def safe_slug(text: str) -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9_\-\sáéíóúÁÉÍÓÚñÑ]", "", text or "Personaje").strip()
+    cleaned = re.sub(r"\s+", "_", cleaned)
+    return cleaned[:60] or "Personaje"
+
+
+def _dedup_str_list(items: Any, lower_key: bool = True) -> list[str]:
+    if not isinstance(items, list):
+        return []
+    out: list[str] = []
+    seen: set[str] = set()
+    for raw in items:
+        if not isinstance(raw, str):
+            continue
+        val = raw.strip()
+        if not val:
+            continue
+        k = val.lower() if lower_key else val
+        if k not in seen:
+            seen.add(k)
+            out.append(val)
+    return out
+
+
+def sanitize_character_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """Ensure .aurora2024.json character saves contain zero duplicated selections or items."""
+    for str_list_key in (
+        "languages",
+        "classSkillChoices",
+        "speciesSkillChoices",
+        "expertiseSkills",
+        "weaponMasteries",
+        "selectedCantripIds",
+        "preparedSpellIds",
+        "bonusFeatIds",
+    ):
+        if str_list_key in payload:
+            payload[str_list_key] = _dedup_str_list(payload.get(str_list_key), lower_key=True)
+
+    # Deduplicate optionalFeaturesByGroup while allowing repeatable Lessons of the First Ones
+    opt_groups = payload.get("optionalFeaturesByGroup")
+    if isinstance(opt_groups, dict):
+        repeatable_opts = {"lessons of the first ones|xphb"}
+        cleaned_groups: dict[str, list[str]] = {}
+        for gk, arr in opt_groups.items():
+            if not isinstance(arr, list):
+                continue
+            seen_opt: set[str] = set()
+            grp_out: list[str] = []
+            for oid in arr:
+                if not isinstance(oid, str) or not oid.strip():
+                    continue
+                low = oid.strip().lower()
+                if low in repeatable_opts or low not in seen_opt:
+                    seen_opt.add(low)
+                    grp_out.append(oid.strip())
+            cleaned_groups[gk] = grp_out
+        payload["optionalFeaturesByGroup"] = cleaned_groups
+
+    # Clear deprecated legacy array if grouped map is populated so nothing is stored twice
+    if payload.get("optionalFeaturesByGroup"):
+        payload["optionalFeatureIds"] = []
+    elif "optionalFeatureIds" in payload:
+        payload["optionalFeatureIds"] = _dedup_str_list(payload.get("optionalFeatureIds"), lower_key=True)
+
+    # Deduplicate nested subChoices arrays
+    sub_choices = payload.get("subChoices")
+    if isinstance(sub_choices, dict):
+        for sc_val in sub_choices.values():
+            if not isinstance(sc_val, dict):
+                continue
+            if isinstance(sc_val.get("spells"), dict):
+                for pk, parr in sc_val["spells"].items():
+                    sc_val["spells"][pk] = _dedup_str_list(parr, lower_key=True)
+            if isinstance(sc_val.get("skills"), dict):
+                for sk, sarr in sc_val["skills"].items():
+                    sc_val["skills"][sk] = _dedup_str_list(sarr, lower_key=True)
+            if "expertise" in sc_val:
+                sc_val["expertise"] = _dedup_str_list(sc_val.get("expertise"), lower_key=True)
+            if "tools" in sc_val:
+                sc_val["tools"] = _dedup_str_list(sc_val.get("tools"), lower_key=True)
+
+    # Merge identical inventory stacks (same itemId, equipped, attuned) and ensure unique uids
+    inv = payload.get("inventory")
+    if isinstance(inv, list):
+        merged_inv: list[dict[str, Any]] = []
+        inv_by_key: dict[tuple[str, bool, bool], dict[str, Any]] = {}
+        used_uids: set[str] = set()
+        for entry in inv:
+            if not isinstance(entry, dict) or not entry.get("itemId"):
+                continue
+            iid = str(entry["itemId"]).strip().lower()
+            eq = bool(entry.get("equipped"))
+            att = bool(entry.get("attuned"))
+            qty = max(1, int(entry.get("qty") or 1))
+            mkey = (iid, eq, att)
+            if mkey in inv_by_key:
+                inv_by_key[mkey]["qty"] += qty
+                continue
+            uid = str(entry.get("uid") or f"inv-{uuid.uuid4().hex[:6]}")
+            if uid in used_uids:
+                uid = f"inv-{uuid.uuid4().hex[:6]}"
+            used_uids.add(uid)
+            clean_entry = {
+                "uid": uid,
+                "itemId": entry["itemId"],
+                "qty": qty,
+                "equipped": eq,
+                "attuned": att,
+            }
+            inv_by_key[mkey] = clean_entry
+            merged_inv.append(clean_entry)
+        payload["inventory"] = merged_inv
+
+    return payload
+
+
+@app.get("/api/health")
+def api_health() -> dict[str, Any]:
+    return {
+        "status": "ok",
+        "charactersDir": str(CHARACTERS_DIR),
+        "exportsDir": str(EXPORTS_DIR),
+        "roll20Dir": str(ROLL20_DIR),
+        "auroraPortraitsFound": AURORA_PORTRAITS_DIR.exists(),
+    }
+
+
+@app.get("/api/compendium")
+def api_get_compendium() -> JSONResponse:
+    comp = get_compendium()
+    return JSONResponse(content=comp)
+
+
+@app.post("/api/sync")
+def api_sync_compendium() -> dict[str, Any]:
+    from scripts.sync_5etools import build_compendium
+    comp = build_compendium(force_refresh=True)
+    global _COMPENDIUM_CACHE
+    _COMPENDIUM_CACHE = comp
+    return {"status": "synced", "counts": comp["meta"]["counts"]}
+
+
+@app.get("/api/portraits")
+def api_list_portraits() -> dict[str, Any]:
+    allowed_exts = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+    items: list[dict[str, str]] = []
+    seen = set()
+
+    for folder, prefix in [(LOCAL_PORTRAITS_DIR, "custom"), (AURORA_PORTRAITS_DIR, "aurora")]:
+        if not folder.exists():
+            continue
+        for f in sorted(folder.iterdir(), key=lambda p: p.name.lower()):
+            if f.is_file() and f.suffix.lower() in allowed_exts:
+                rel_id = f"{prefix}/{f.name}"
+                if rel_id not in seen:
+                    seen.add(rel_id)
+                    items.append({
+                        "id": rel_id,
+                        "name": f.stem.replace("-", " ").replace("_", " ").title(),
+                        "filename": f.name,
+                        "source": prefix,
+                        "url": f"/api/portraits/file/{prefix}/{f.name}",
+                    })
+    return {"portraits": items}
+
+
+@app.get("/api/portraits/file/{source}/{filename:path}")
+def api_get_portrait_file(source: str, filename: str) -> FileResponse:
+    base = LOCAL_PORTRAITS_DIR if source == "custom" else AURORA_PORTRAITS_DIR
+    target = (base / filename).resolve()
+    if not str(target).startswith(str(base.resolve())) or not target.is_file():
+        raise HTTPException(status_code=404, detail="Portrait not found")
+    return FileResponse(target)
+
+
+@app.post("/api/portraits/upload")
+async def api_upload_portrait(file: UploadFile = File(...)) -> dict[str, Any]:
+    ext = Path(file.filename or "portrait.png").suffix.lower()
+    if ext not in {".png", ".jpg", ".jpeg", ".webp", ".gif"}:
+        raise HTTPException(status_code=400, detail="Unsupported image format")
+    stem = safe_slug(Path(file.filename or "portrait").stem)
+    out_name = f"{stem}_{uuid.uuid4().hex[:6]}{ext}"
+    out_path = LOCAL_PORTRAITS_DIR / out_name
+    content = await file.read()
+    out_path.write_bytes(content)
+    return {
+        "id": f"custom/{out_name}",
+        "name": stem.replace("_", " ").title(),
+        "filename": out_name,
+        "source": "custom",
+        "url": f"/api/portraits/file/custom/{out_name}",
+    }
+
+
+@app.get("/api/characters")
+def api_list_characters() -> dict[str, Any]:
+    chars = []
+    for f in sorted(CHARACTERS_DIR.glob("*.aurora2024.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+            chars.append({
+                "id": data.get("id") or f.name.replace(".aurora2024.json", ""),
+                "filename": f.name,
+                "name": data.get("name") or "Sin Nombre",
+                "playerName": data.get("playerName", ""),
+                "level": data.get("level", 1),
+                "speciesName": data.get("summary", {}).get("speciesName") or data.get("speciesId", ""),
+                "className": data.get("summary", {}).get("className") or data.get("classId", ""),
+                "subclassName": data.get("summary", {}).get("subclassName") or "",
+                "backgroundName": data.get("summary", {}).get("backgroundName") or data.get("backgroundId", ""),
+                "portraitUrl": data.get("portraitUrl", ""),
+                "updatedAt": data.get("updatedAt") or datetime.fromtimestamp(f.stat().st_mtime).isoformat(),
+            })
+        except Exception:
+            continue
+    return {"characters": chars, "directory": str(CHARACTERS_DIR)}
+
+
+@app.get("/api/characters/{char_id}")
+def api_get_character(char_id: str) -> dict[str, Any]:
+    for f in CHARACTERS_DIR.glob("*.aurora2024.json"):
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+            cid = data.get("id") or f.name.replace(".aurora2024.json", "")
+            if cid == char_id:
+                return data
+        except Exception:
+            continue
+    raise HTTPException(status_code=404, detail="Character not found")
+
+
+@app.post("/api/characters")
+def api_save_character(payload: dict[str, Any]) -> dict[str, Any]:
+    payload = sanitize_character_payload(payload)
+    char_id = payload.get("id") or uuid.uuid4().hex[:12]
+    payload["id"] = char_id
+    payload["updatedAt"] = datetime.now().isoformat(timespec="seconds")
+
+    # Remove old file if renamed
+    for existing in CHARACTERS_DIR.glob("*.aurora2024.json"):
+        try:
+            edata = json.loads(existing.read_text(encoding="utf-8"))
+            if edata.get("id") == char_id:
+                existing.unlink(missing_ok=True)
+        except Exception:
+            pass
+
+    slug = safe_slug(payload.get("name") or "Personaje")
+    out_file = CHARACTERS_DIR / f"{slug}__{char_id}.aurora2024.json"
+    out_file.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status": "saved", "id": char_id, "path": str(out_file), "updatedAt": payload["updatedAt"]}
+
+
+@app.delete("/api/characters/{char_id}")
+def api_delete_character(char_id: str) -> dict[str, Any]:
+    deleted = False
+    for existing in CHARACTERS_DIR.glob("*.aurora2024.json"):
+        try:
+            edata = json.loads(existing.read_text(encoding="utf-8"))
+            cid = edata.get("id") or existing.name.replace(".aurora2024.json", "")
+            if cid == char_id:
+                existing.unlink(missing_ok=True)
+                deleted = True
+        except Exception:
+            pass
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Character not found")
+    return {"status": "deleted", "id": char_id}
+
+
+@app.post("/api/export/pdf")
+def api_export_pdf(payload: dict[str, Any]) -> Response:
+    from backend.pdf_exporter import generate_character_pdf
+
+    if isinstance(payload.get("character"), dict):
+        payload["character"] = sanitize_character_payload(dict(payload["character"]))
+
+    pdf_bytes = generate_character_pdf(
+        payload,
+        compendium=get_compendium(),
+        aurora_portraits_dir=AURORA_PORTRAITS_DIR,
+        local_portraits_dir=LOCAL_PORTRAITS_DIR,
+    )
+    slug = safe_slug(payload.get("character", {}).get("name") or "Personaje")
+    out_path = EXPORTS_DIR / f"{slug}_2024.pdf"
+    out_path.write_bytes(pdf_bytes)
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{slug}_2024.pdf"',
+            "X-Saved-Path": str(out_path),
+        },
+    )
+
+
+@app.post("/api/export/roll20")
+def api_export_roll20(payload: dict[str, Any]) -> Response:
+    from backend.roll20_exporter import generate_roll20_json
+
+    if isinstance(payload.get("character"), dict):
+        payload["character"] = sanitize_character_payload(dict(payload["character"]))
+
+    roll20_obj = generate_roll20_json(
+        payload,
+        compendium=get_compendium(),
+    )
+    json_bytes = json.dumps(roll20_obj, ensure_ascii=False, indent=4).encode("utf-8")
+    slug = safe_slug(payload.get("character", {}).get("name") or "Personaje")
+    out_path = ROLL20_DIR / f"{slug}_Roll20.json"
+    out_path.write_bytes(json_bytes)
+
+    return Response(
+        content=json_bytes,
+        media_type="application/json",
+        headers={
+            "Content-Disposition": f'attachment; filename="{slug}_Roll20.json"',
+            "X-Saved-Path": str(out_path),
+        },
+    )
+
+
+@app.post("/api/open-folder")
+def api_open_folder(payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    req_target = (payload or {}).get("target", "saves")
+    if req_target in ("exports", "pdfs"):
+        target = EXPORTS_DIR
+    elif req_target == "roll20":
+        target = ROLL20_DIR
+    elif req_target == "root":
+        target = CHARACTERS_ROOT
+    else:
+        target = CHARACTERS_DIR
+    if os.name == "nt":
+        subprocess.Popen(["explorer", str(target)])
+    return {"opened": str(target)}
+
+
+if FRONTEND_DIR.exists():
+    app.mount("/", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aurora 2024 — Creador de Personajes D&amp;D 5.5e</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%239e2028'/%3E%3Ctext x='50%25' y='57%25' text-anchor='middle' fill='%23f6d58e' font-family='Segoe UI,sans-serif' font-weight='800' font-size='26'%3EA24%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="app-shell" class="app-shell">
+    <!-- Top Aurora Ribbon -->
+    <header class="top-ribbon">
+      <div class="brand-area">
+        <div class="brand-emblem" aria-hidden="true">A24</div>
+        <div>
+          <div class="brand-title">AURORA <span class="brand-year">2024</span></div>
+          <div class="brand-subtitle">D&amp;D 5.5e Character Builder · Datos 5e.tools</div>
+        </div>
+      </div>
+
+      <nav class="main-tabs" aria-label="Secciones principales">
+        <button type="button" class="main-tab" data-main-tab="home">INICIO</button>
+        <button type="button" class="main-tab active" data-main-tab="build">CONSTRUCCIÓN</button>
+        <button type="button" class="main-tab" data-main-tab="sheet">HOJA DE PERSONAJE</button>
+        <button type="button" class="main-tab" data-main-tab="sources">FUENTES 5E.TOOLS</button>
+      </nav>
+
+      <div class="ribbon-actions">
+        <button type="button" id="btn-new-char" class="btn btn-ghost" title="Crear nuevo personaje">Nuevo</button>
+        <button type="button" id="btn-save-char" class="btn btn-gold" title="Guardar personaje actual (.aurora2024.json)">Guardar</button>
+        <button type="button" id="btn-export-roll20" class="btn btn-ghost" style="border-color:var(--accent-gold);color:var(--accent-gold);" title="Guardar y exportar JSON compatible con Roll20">Exportar Roll20</button>
+        <button type="button" id="btn-export-pdf" class="btn btn-crimson" title="Generar PDF estilo Aurora">Exportar PDF</button>
+      </div>
+    </header>
+
+    <!-- Secondary Build Sub-Navigation -->
+    <nav id="build-subnav" class="build-subnav" aria-label="Pasos de creación">
+      <button type="button" class="sub-tab active" data-build-step="origins">
+        <span class="step-num">1</span> Especie y Trasfondo
+      </button>
+      <button type="button" class="sub-tab" data-build-step="class">
+        <span class="step-num">2</span> Clase y Nivel
+      </button>
+      <button type="button" class="sub-tab" data-build-step="abilities">
+        <span class="step-num">3</span> Características y Dotes
+      </button>
+      <button type="button" class="sub-tab" data-build-step="spells">
+        <span class="step-num">4</span> Conjuros
+      </button>
+      <button type="button" class="sub-tab" data-build-step="equipment">
+        <span class="step-num">5</span> Objetos y Equipo
+      </button>
+      <button type="button" class="sub-tab" data-build-step="details">
+        <span class="step-num">6</span> Retrato y Detalles
+      </button>
+    </nav>
+
+    <!-- Main Workspace -->
+    <div class="workspace-grid">
+      <!-- Left Persistent Character Dock (Aurora Quick Sidebar) -->
+      <aside id="char-sidebar" class="char-sidebar"></aside>
+
+      <!-- Dynamic Main Content Area -->
+      <main id="main-viewport" class="main-viewport">
+        <div class="loading-state">Cargando compendio D&amp;D 2024 desde 5e.tools...</div>
+      </main>
+    </div>
+
+    <!-- Bottom Aurora Status Bar -->
+    <footer id="status-bar" class="status-bar">
+      <div id="status-left" class="status-left">Listo</div>
+      <div id="status-warnings" class="status-warnings"></div>
+      <div id="status-right" class="status-right">5e.tools Edition: 2024 (5.5e)</div>
+    </footer>
+  </div>
+
+  <!-- Native Modal Dialog: 5e.tools Reference Viewer -->
+  <dialog id="ref-dialog" class="aurora-dialog">
+    <div class="dialog-header">
+      <h3 id="ref-dialog-title">Referencia 5e.tools</h3>
+      <button type="button" class="dialog-close" data-close-dialog="ref-dialog" aria-label="Cerrar">&times;</button>
+    </div>
+    <div id="ref-dialog-body" class="dialog-body"></div>
+  </dialog>
+
+  <!-- Native Modal Dialog: Portrait Gallery Picker -->
+  <dialog id="portrait-dialog" class="aurora-dialog dialog-wide">
+    <div class="dialog-header">
+      <h3>Galería de Retratos (Aurora Character Builder)</h3>
+      <div class="dialog-header-tools">
+        <input type="search" id="portrait-search" class="input-search" placeholder="Buscar retrato (elf, wizard, tiefling...)" />
+        <label class="btn btn-gold btn-sm upload-label">
+          Subir Imagen
+          <input type="file" id="portrait-upload-input" accept="image/*" hidden />
+        </label>
+        <button type="button" class="dialog-close" data-close-dialog="portrait-dialog" aria-label="Cerrar">&times;</button>
+      </div>
+    </div>
+    <div id="portrait-dialog-grid" class="dialog-body portrait-grid"></div>
+  </dialog>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
