@@ -875,8 +875,12 @@ def parse_items(force_refresh: bool = False) -> tuple[list[dict[str, Any]], dict
 
         mastery_names = []
         for m in raw.get("mastery", []):
-            m_name = m.split("|")[0] if isinstance(m, str) else str(m)
-            mastery_names.append(m_name)
+            if isinstance(m, dict):
+                m_name = str(m.get("uid") or m.get("name") or "").split("|")[0].strip()
+            else:
+                m_name = m.split("|")[0].strip() if isinstance(m, str) else str(m).strip()
+            if m_name:
+                mastery_names.append(m_name)
 
         armor_type = None
         if raw_type == "LA":

@@ -77,6 +77,17 @@ LEVEL_WORDS = {
     9: "NINTH",
 }
 
+WM_APPLIES_MAP = {
+    "Cleave": "On Hit",
+    "Graze": "On Miss",
+    "Nick": "On Attack",
+    "Push": "On Hit",
+    "Sap": "On Hit",
+    "Slow": "On Hit",
+    "Topple": "On Hit",
+    "Vex": "On Hit",
+}
+
 KINGDOM_ACTIONS = [
     ("kingdom_culture_action", "kingdom-culture-action"),
     ("kingdom_economy_action", "kingdom-economy-action"),
@@ -377,7 +388,8 @@ def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) ->
     resource_order: list[str] = []
     equipment_order: list[str] = []
     possessions_order: list[str] = []
-    attack_order: list[str] = []
+    attack_order: list[str] = ["unarmed-strike"]
+    weapon_mastery_order: list[str] = []
 
     # Species Speed Feature + Walk Speed child integrant
     speed_feat_id = put_integrant({
@@ -844,8 +856,31 @@ def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) ->
             append_child(lvl1_id, res_id)
             resource_order.append(res_id)
 
-    # --- 6. Inventory, Armor AC, Unarmored/Special AC Effect & Weapon Attacks ---
-    active_masteries = [m.lower() for m in (sh.get("activeMasteries") or [])]
+    # --- 6. Weapon Masteries, Inventory, Armor AC, Special AC Effect & Weapon Attacks ---
+    comp_weapons_by_lower: dict[str, dict[str, Any]] = {}
+    default_items_by_mastery: dict[str, list[str]] = {m_k: [] for m_k in masteries_lookup}
+    seen_def_items: dict[str, set[str]] = {m_k: set() for m_k in masteries_lookup}
+
+    for comp_it in compendium.get("items") or []:
+        if not comp_it.get("isWeapon"):
+            continue
+        w_nm = str(comp_it.get("name") or "").strip()
+        if not w_nm:
+            continue
+        if w_nm.lower() not in comp_weapons_by_lower or not comp_it.get("isMagic"):
+            comp_weapons_by_lower[w_nm.lower()] = comp_it
+        if not comp_it.get("isMagic"):
+            for raw_m in comp_it.get("mastery") or []:
+                m_clean = str(raw_m).split("|")[0].strip()
+                if m_clean in default_items_by_mastery and w_nm.lower() not in seen_def_items[m_clean]:
+                    seen_def_items[m_clean].add(w_nm.lower())
+                    default_items_by_mastery[m_clean].append(w_nm)
+
+    has_psychic_blades = (sub_name.strip().lower() == "soulknife" and lvl >= 3) or any(
+        str(cf.get("name") or "").strip().lower() == "psychic blades"
+        for cf in (sh.get("unlockedFeatures") or [])
+    )
+
     has_dueling = any((af.get("feat") or {}).get("name") == "Dueling" for af in (sh.get("activeFeats") or []))
     has_pact_blade = any(
         (ao.get("opt") or {}).get("id") == "pact of the blade|xphb"
@@ -853,7 +888,21 @@ def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) ->
     )
 
     # Merge identical inventory stacks to guarantee zero duplicate item entries
-    raw_inv_list = sh.get("inventory") or []
+    raw_inv_list = list(sh.get("inventory") or [])
+    if has_psychic_blades and "psychic blade" in comp_weapons_by_lower:
+        already_has_pb = any(
+            str((ri.get("item") or {}).get("name") or "").strip().lower() == "psychic blade"
+            for ri in raw_inv_list
+        )
+        if not already_has_pb:
+            raw_inv_list.append({
+                "uid": "soulknife-psychic-blade",
+                "qty": 1,
+                "equipped": True,
+                "attuned": False,
+                "item": comp_weapons_by_lower["psychic blade"],
+            })
+
     merged_inv_map: dict[tuple[str, bool, bool], dict[str, Any]] = {}
     inv_list: list[dict[str, Any]] = []
     for raw_i in raw_inv_list:
@@ -872,6 +921,81 @@ def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) ->
             cloned_i["qty"] = int(raw_i.get("qty") or 1)
             merged_inv_map[ikey] = cloned_i
             inv_list.append(cloned_i)
+
+    # Determine mastered weapons & active Weapon Mastery properties (matching Soldrac Xiltyn 2024 schema)
+    wm_slots_count = int(sh.get("maxMasteries") or 0)
+    if "activeMasteries" in sh:
+        raw_mastery_choices = _dedup_ci(list(sh.get("activeMasteries") or []))
+    elif wm_slots_count > 0:
+        raw_mastery_choices = _dedup_ci(list(char.get("weaponMasteries") or []))[:wm_slots_count]
+    else:
+        raw_mastery_choices = []
+
+    if not raw_mastery_choices and wm_slots_count > 0:
+        # Fallback: infer up to maxMasteries mastered weapons from equipped/carried weapons
+        for inv_entry in inv_list:
+            it_w = inv_entry.get("item") or {}
+            if it_w.get("isWeapon") and (it_w.get("mastery") or []):
+                w_n = str(it_w.get("name") or "").strip()
+                if w_n and w_n.lower() not in [x.lower() for x in raw_mastery_choices]:
+                    raw_mastery_choices.append(w_n)
+                    if len(raw_mastery_choices) >= wm_slots_count:
+                        break
+
+    if has_psychic_blades and "psychic blade" not in [x.lower() for x in raw_mastery_choices]:
+        raw_mastery_choices.append("Psychic Blade")
+
+    active_masteries = [m.lower() for m in raw_mastery_choices]
+    unlocked_mastery_props: list[str] = []
+    seen_known_weapons: set[str] = set()
+
+    for choice_str in raw_mastery_choices:
+        low_c = choice_str.lower()
+        w_match = comp_weapons_by_lower.get(low_c)
+        if w_match:
+            canon_w = str(w_match.get("name") or choice_str).strip()
+            if canon_w.lower() not in seen_known_weapons:
+                seen_known_weapons.add(canon_w.lower())
+                put_integrant({
+                    "builderDisplayName": f"{canon_w} Mastery",
+                    "compendiumPageID": gen_int_id(24),
+                    "customSourceText": "Compendium",
+                    "known": {canon_w: "[]"},
+                    "name": f"{canon_w} Weapon Mastery Known",
+                    "recordName": f"{canon_w} Weapon Mastery Known",
+                    "source": "",
+                    "type": "Weapon Mastery Known",
+                })
+            for raw_mp in w_match.get("mastery") or []:
+                mp_clean = str(raw_mp).split("|")[0].strip()
+                if mp_clean in masteries_lookup:
+                    if canon_w.lower() not in seen_def_items[mp_clean]:
+                        seen_def_items[mp_clean].add(canon_w.lower())
+                        default_items_by_mastery[mp_clean].append(canon_w)
+                    if mp_clean not in unlocked_mastery_props:
+                        unlocked_mastery_props.append(mp_clean)
+        else:
+            # Handle case where a mastery property name itself (e.g. 'Vex', 'Nick') was provided
+            prop_match = next((mk for mk in masteries_lookup if mk.lower() == low_c), None)
+            if prop_match and prop_match not in unlocked_mastery_props:
+                unlocked_mastery_props.append(prop_match)
+
+    for mp_name in unlocked_mastery_props:
+        mp_obj = masteries_lookup.get(mp_name) or {}
+        mp_desc = entries_to_plain_paragraphs(mp_obj.get("entries") or [])
+        wm_int_id = put_integrant({
+            "active": True,
+            "applies": WM_APPLIES_MAP.get(mp_name, "On Hit"),
+            "compendiumPageID": gen_int_id(24),
+            "customSourceText": "Compendium",
+            "defaultItems": jdump(default_items_by_mastery.get(mp_name) or []),
+            "description": mp_desc,
+            "name": mp_name,
+            "recordName": mp_name,
+            "source": "",
+            "type": "Weapon Mastery",
+        })
+        weapon_mastery_order.append(wm_int_id)
 
     melee_equipped_cnt = sum(
         1
@@ -904,8 +1028,18 @@ def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) ->
             m_desc = entries_to_plain_paragraphs(masteries_lookup[m_name].get("entries") or [])
             item_desc = f"{item_desc}\n\nMastery ({m_name}): {m_desc}".strip()
 
+        val_gp = float(item.get("valueGp") or 0)
+        if val_gp >= 1:
+            cost_str = f"{int(val_gp) if val_gp.is_integer() else val_gp} GP"
+        elif val_gp >= 0.1:
+            cost_str = f"{int(round(val_gp * 10))} SP"
+        elif val_gp > 0:
+            cost_str = f"{int(round(val_gp * 100))} CP"
+        else:
+            cost_str = ""
+
         item_fields: dict[str, Any] = {
-            "cost": f"{item.get('valueCp', 0) // 100} GP" if item.get("valueCp") and item.get("valueCp") >= 100 else "",
+            "cost": cost_str,
             "description": item_desc,
             "equipData": {"equippable": True, "equipped": equipped} if is_equippable else {"equippable": False},
             "name": item_name,
@@ -919,11 +1053,11 @@ def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) ->
         }
 
         if is_armor and not is_shield:
-            arm_type_code = str(item.get("type") or "LA").upper()
-            if arm_type_code == "HA":
+            arm_type_raw = str(item.get("armorType") or item.get("type") or "Light").strip().lower()
+            if arm_type_raw in ("heavy", "ha"):
                 arm_cat = "Heavy"
                 arm_ab = "None"
-            elif arm_type_code == "MA":
+            elif arm_type_raw in ("medium", "ma"):
                 arm_cat = "Medium"
                 arm_ab = "Dexterity"
             else:
@@ -1028,12 +1162,25 @@ def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) ->
                     m_d = entries_to_plain_paragraphs(masteries_lookup[m_n].get("entries") or [])
                     atk_desc = f"Mastery ({m_n}): {m_d}"
 
+            is_martial = str(item.get("weaponCategory") or "").lower() == "martial"
+            prof_wps_low = {str(x).lower() for x in (cls_obj.get("weaponProficiencies") or [])}
+            is_w_prof = (
+                ("martial" in prof_wps_low or "martial weapons" in prof_wps_low) if is_martial
+                else ("simple" in prof_wps_low or "simple weapons" in prof_wps_low)
+            ) or any(item_name.lower() in pw for pw in prof_wps_low) or has_pact_blade
+
+            atk_inner: dict[str, Any] = {
+                "abilityBonus": ab_cap,
+                "type": "Ranged" if is_ranged else "Melee",
+            }
+            if is_w_prof:
+                atk_inner["proficiencyLevel"] = "Proficient"
+            if magic_b:
+                atk_inner["bonus"] = magic_b
+
             atk_payload: dict[str, Any] = {
                 "actionType": "Action",
-                "attack": {
-                    "abilityBonus": ab_cap,
-                    "type": "Ranged" if is_ranged else "Melee",
-                },
+                "attack": atk_inner,
                 "cascades": {item_id: jdump(["Equip"])},
                 "description": atk_desc,
                 "name": item_name,
@@ -1044,10 +1191,10 @@ def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) ->
                 "sourceID": item_id,
                 "type": "Attack",
             }
-            if magic_b:
-                atk_payload["attack"]["bonus"] = magic_b
             atk_id = put_integrant(atk_payload)
             append_child(item_id, atk_id)
+            if equipped and atk_id not in attack_order:
+                attack_order.append(atk_id)
 
             dmg_payload: dict[str, Any] = {
                 "_diceCount": d_cnt,
@@ -1073,7 +1220,7 @@ def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) ->
     expected_total_r20_ac = expected_r20_base_ac + expected_r20_shield_bonus
     ac_diff = ac_val - expected_total_r20_ac
     if ac_diff != 0:
-        ac_label = str(sh.get("acFormulaName") or "Special AC Calculation").strip()
+        ac_label = str(sh.get("acFormula") or sh.get("acFormulaName") or "Special AC Calculation").strip()
         eff_id = put_integrant({
             "_active": True,
             "category": "[]",
@@ -1319,6 +1466,8 @@ def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) ->
 
                 sp_atk_id = put_integrant(sp_atk_fields)
                 append_child(sp_int_id, sp_atk_id)
+                if sp_atk_id not in attack_order:
+                    attack_order.append(sp_atk_id)
 
                 if sp_dmg_dice:
                     d_cnt, d_faces, d_flat = parse_dice_expr(sp_dmg_dice)
@@ -1551,7 +1700,7 @@ def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) ->
             },
         },
         "weaponMasteries": {
-            "masteryDisplayOrder": "[]",
+            "masteryDisplayOrder": jdump(weapon_mastery_order),
         },
         "proficiencies": {},
         "npcEdit": {},
