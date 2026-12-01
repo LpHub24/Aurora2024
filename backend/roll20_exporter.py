@@ -219,6 +219,15 @@ def extract_spell_damage_and_save(plain_desc: str) -> tuple[str, str, str, str]:
     if dmg_match:
         dmg_dice = dmg_match.group(1).replace(" ", "")
         dmg_type = dmg_match.group(2).capitalize()
+    else:
+        multi_dmg_match = re.search(
+            r"\btakes?\s+(\d+d\d+(?:\s*\+\s*\d+)?)\s+damage(?:\s+of\s+a\s+type\s+you\s+choose:\s*(Acid|Bludgeoning|Cold|Fire|Force|Lightning|Necrotic|Piercing|Poison|Psychic|Radiant|Slashing|Thunder))?",
+            plain_desc,
+            re.I,
+        )
+        if multi_dmg_match:
+            dmg_dice = multi_dmg_match.group(1).replace(" ", "")
+            dmg_type = (multi_dmg_match.group(2) or "Force").capitalize()
 
     return attack_kind, save_ability, dmg_dice, dmg_type
 
@@ -441,6 +450,7 @@ def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) ->
             "sourceID": class_id,
             "type": "Subclass",
         })
+        append_child(class_id, subclass_id)
 
     # Class Level 1..lvl Integrants + Hit Dice & Hit Points
     breakdown = sh.get("breakdown") or {}
@@ -1410,6 +1420,7 @@ def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) ->
             atk_kind, save_ab, sp_dmg_dice, sp_dmg_type = extract_spell_damage_and_save(plain_desc)
             cast_time = normalize_casting_time(sp.get("time") or "Action")
             is_eb = sp_name.lower() == "eldritch blast"
+            is_magic_missile = sp_name.lower() == "magic missile"
 
             comps_obj: dict[str, Any] = {
                 "material": has_m,
@@ -1417,7 +1428,7 @@ def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) ->
                 "verbal": has_v,
             }
             if mat_txt:
-                comps_obj["materialComponents"] = mat_txt
+                comps_obj["materialDescription"] = mat_txt
 
             sp_fields: dict[str, Any] = {
                 "_prepared": True,
@@ -1437,14 +1448,17 @@ def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) ->
                 "sourceID": class_id,
                 "type": "Spell",
             }
-            if sp_lvl == 0 and sp_dmg_dice and not is_eb:
+            if sp_lvl == 0 and sp_dmg_dice and not is_eb and (atk_kind or save_ab):
                 sp_fields["cantripScale"] = "Dice"
 
             sp_int_id = put_integrant(sp_fields)
             spell_display_order[str(sp_lvl)].append(sp_int_id)
 
-            if atk_kind or save_ab or sp_dmg_dice:
-                is_atk_roll = bool(atk_kind)
+            # Only attach an Attack child when the spell actually makes a Spell Attack roll,
+            # forces a Saving Throw (with a valid saveAbility), or is Magic Missile (autoHit).
+            # Never emit a "Spell Save" Attack without a `save` object (which crashes Roll20 Beacon!).
+            if atk_kind or save_ab or is_magic_missile:
+                is_atk_roll = bool(atk_kind) or is_magic_missile
                 sp_atk_fields: dict[str, Any] = {
                     "actionType": cast_time if cast_time in ("Action", "Bonus Action", "Reaction") else "Action",
                     "attack": {"type": "Spell Attack" if is_atk_roll else "Spell Save"},
@@ -1455,7 +1469,10 @@ def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) ->
                     "source": "",
                     "type": "Attack",
                 }
-                if not is_atk_roll and save_ab:
+                if is_magic_missile:
+                    sp_atk_fields["autoHit"] = True
+                    sp_atk_fields["repeat"] = 3
+                elif not is_atk_roll and save_ab:
                     sp_atk_fields["save"] = {
                         "onFail": f"The target takes {sp_dmg_dice} {sp_dmg_type} Damage." if sp_dmg_dice else "See spell description.",
                         "onSucceed": "See spell description.",
@@ -1466,8 +1483,6 @@ def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) ->
 
                 sp_atk_id = put_integrant(sp_atk_fields)
                 append_child(sp_int_id, sp_atk_id)
-                if sp_atk_id not in attack_order:
-                    attack_order.append(sp_atk_id)
 
                 if sp_dmg_dice:
                     d_cnt, d_faces, d_flat = parse_dice_expr(sp_dmg_dice)

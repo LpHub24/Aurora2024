@@ -40,20 +40,29 @@ TEXT_MUTED = colors.HexColor("#555E70")
 
 
 def flatten_entries_text(entries: Any, max_chars: int = 900) -> str:
-    parts: list[str] = []
+    """
+    Convert nested 5e.tools entries into safe ReportLab XML markup.
+    Truncates strictly on raw character count BEFORE wrapping tags so <b>...</b>
+    blocks are never left unclosed and all special XML chars (&, <, >) are escaped.
+    """
+    segments: list[tuple[str, str]] = []  # (kind: 'bold' | 'text', plain_str)
 
     def walk(node: Any) -> None:
         if not node:
             return
         if isinstance(node, str):
-            parts.append(strip_5e_tags(node))
+            cleaned = strip_5e_tags(node).strip()
+            if cleaned:
+                segments.append(("text", cleaned))
         elif isinstance(node, list):
             for x in node:
                 walk(x)
         elif isinstance(node, dict):
             nm = node.get("name")
             if nm:
-                parts.append(f"<b>{xml_escape(strip_5e_tags(str(nm)))}.</b>")
+                clean_nm = strip_5e_tags(str(nm)).strip()
+                if clean_nm:
+                    segments.append(("bold", f"{clean_nm}."))
             if "entry" in node:
                 walk(node["entry"])
             if "entries" in node:
@@ -62,10 +71,34 @@ def flatten_entries_text(entries: Any, max_chars: int = 900) -> str:
                 walk(node["items"])
 
     walk(entries)
-    joined = " ".join(parts).strip()
-    if len(joined) > max_chars:
-        return joined[:max_chars].rsplit(" ", 1)[0] + "..."
-    return joined
+
+    out_parts: list[str] = []
+    used_chars = 0
+    truncated = False
+
+    for kind, plain in segments:
+        sep_len = 1 if out_parts else 0
+        rem = max_chars - used_chars - sep_len
+        if rem <= 0:
+            truncated = True
+            break
+        if len(plain) > rem:
+            cut = plain[:rem].rsplit(" ", 1)[0].strip() if " " in plain[:rem] else plain[:rem].strip()
+            if cut:
+                escaped_cut = xml_escape(cut + "...")
+                out_parts.append(f"<b>{escaped_cut}</b>" if kind == "bold" else escaped_cut)
+            elif out_parts:
+                out_parts[-1] = out_parts[-1] + "..."
+            truncated = True
+            break
+        escaped = xml_escape(plain)
+        out_parts.append(f"<b>{escaped}</b>" if kind == "bold" else escaped)
+        used_chars += sep_len + len(plain)
+
+    if truncated and out_parts and not out_parts[-1].endswith("...") and not out_parts[-1].endswith("...</b>"):
+        out_parts[-1] = out_parts[-1] + "..."
+
+    return " ".join(out_parts).strip()
 
 
 def xml_escape(text: str) -> str:
