@@ -394,7 +394,7 @@ def api_export_roll20(payload: dict[str, Any]) -> Response:
         payload,
         compendium=get_compendium(),
     )
-    json_bytes = json.dumps(roll20_obj, ensure_ascii=False, indent=4).encode("utf-8")
+    json_bytes = json.dumps(roll20_obj, ensure_ascii=False, indent="\t").encode("utf-8")
     slug = safe_slug(payload.get("character", {}).get("name") or "Personaje")
     out_path = ROLL20_DIR / f"{slug}_Roll20.json"
     out_path.write_bytes(json_bytes)

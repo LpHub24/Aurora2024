@@ -1,0 +1,1512 @@
+{
+  "customBackground": {
+    "initialDecision": {
+      "_active": false,
+      "_description": "",
+      "_id": "IaPQKieoofatMRMOZEpBa",
+      "children": "[]",
+      "description": "",
+      "metadata": {
+        "is2024": false
+      },
+      "payload": {
+        "type": "Background"
+      },
+      "recordName": "",
+      "visible": false,
+      "modifications": {},
+      "concat": {},
+      "relationshipObject": {}
+    },
+    "options": {
+      "allDecisions": {
+        "IaPQKieoofatMRMOZEpBa": {
+          "_active": false,
+          "_description": "",
+          "_id": "IaPQKieoofatMRMOZEpBa",
+          "children": "[]",
+          "description": "",
+          "metadata": {
+            "is2024": false
+          },
+          "payload": {
+            "type": "Background"
+          },
+          "recordName": "",
+          "visible": false,
+          "modifications": {},
+          "concat": {},
+          "relationshipObject": {}
+        }
+      }
+    },
+    "tempCustomBackground": {
+      "description": "",
+      "hasASI": false,
+      "hasFeat": false,
+      "metadata": {
+        "is2024": false
+      },
+      "name": ""
+    },
+    "tempFeatures": {},
+    "tempFeatureChildren": {}
+  },
+  "customClass": {
+    "initialDecision": {
+      "_active": false,
+      "_description": "",
+      "_id": "ksJra1T5MatSNc6CEdXsu",
+      "children": "[]",
+      "description": "",
+      "metadata": {
+        "classLevel": 1,
+        "className": "",
+        "subclassDescription": "You gain a subclass of your choice. A subclass is a specialization that grants you features at certain class levels. For the rest of your career, you gain each of your subclass's features that are of your class level or lower.",
+        "subclassLevel": 3,
+        "subclassName": "",
+        "suggestedAbilities": "[]"
+      },
+      "payload": {
+        "type": "Class"
+      },
+      "recordName": "",
+      "visible": false,
+      "modifications": {},
+      "concat": {},
+      "relationshipObject": {}
+    },
+    "options": {
+      "allDecisions": {
+        "ksJra1T5MatSNc6CEdXsu": {
+          "_active": false,
+          "_description": "",
+          "_id": "ksJra1T5MatSNc6CEdXsu",
+          "children": "[]",
+          "description": "",
+          "metadata": {
+            "classLevel": 1,
+            "className": "",
+            "subclassDescription": "You gain a subclass of your choice. A subclass is a specialization that grants you features at certain class levels. For the rest of your career, you gain each of your subclass's features that are of your class level or lower.",
+            "subclassLevel": 3,
+            "subclassName": "",
+            "suggestedAbilities": "[]"
+          },
+          "payload": {
+            "type": "Class"
+          },
+          "recordName": "",
+          "visible": false,
+          "modifications": {},
+          "concat": {},
+          "relationshipObject": {}
+        }
+      }
+    },
+    "tempCustomClass": {
+      "hasSpellcasting": false,
+      "hitDieSize": 8,
+      "metadata": {
+        "className": "",
+        "is2024": false,
+        "subclassLevel": 3
+      },
+      "name": "",
+      "spellcasting": {
+        "ability": "Intelligence",
+        "casterType": "full",
+        "expandedSpells": "[]",
+        "prepareDaily": false,
+        "spellLists": "[]"
+      }
+    },
+    "tempFeatures": {},
+    "tempFeatureChildren": {}
+  },
+  "customSpecies": {
+    "initialDecision": {
+      "_active": false,
+      "_description": "",
+      "_id": "rbc8vFzod7oPqQDgEVnc2",
+      "children": "[]",
+      "description": "",
+      "metadata": {
+        "is2024": false
+      },
+      "payload": {
+        "type": "Species"
+      },
+      "recordName": "",
+      "visible": false,
+      "modifications": {},
+      "concat": {},
+      "relationshipObject": {}
+    },
+    "modalDisplay": false,
+    "options": {
+      "allDecisions": {
+        "rbc8vFzod7oPqQDgEVnc2": {
+          "_active": false,
+          "_description": "",
+          "_id": "rbc8vFzod7oPqQDgEVnc2",
+          "children": "[]",
+          "description": "",
+          "metadata": {
+            "is2024": false
+          },
+          "payload": {
+            "type": "Species"
+          },
+          "recordName": "",
+          "visible": false,
+          "modifications": {},
+          "concat": {},
+          "relationshipObject": {}
+        }
+      }
+    },
+    "tempCustomSpecies": {
+      "hasDarkvision": false,
+      "hasSubspecies": false,
+      "metadata": {
+        "is2024": false
+      },
+      "name": "",
+      "subspeciesName": ""
+    },
+    "tempFeatures": {},
+    "tempFeatureChildren": {}
+  },
+  "customSubclass": {
+    "initialDecision": {
+      "_active": false,
+      "_description": "",
+      "_id": "kNxXhShEcnPUVUUUMWs9t",
+      "children": "[]",
+      "description": "",
+      "metadata": {
+        "classLevel": 3,
+        "is2024": false,
+        "subclassName": ""
+      },
+      "payload": {
+        "type": "Subclass"
+      },
+      "recordName": "",
+      "visible": false,
+      "modifications": {},
+      "concat": {},
+      "relationshipObject": {}
+    },
+    "options": {
+      "allDecisions": {
+        "kNxXhShEcnPUVUUUMWs9t": {
+          "_active": false,
+          "_description": "",
+          "_id": "kNxXhShEcnPUVUUUMWs9t",
+          "children": "[]",
+          "description": "",
+          "metadata": {
+            "classLevel": 3,
+            "is2024": false,
+            "subclassName": ""
+          },
+          "payload": {
+            "type": "Subclass"
+          },
+          "recordName": "",
+          "visible": false,
+          "modifications": {},
+          "concat": {},
+          "relationshipObject": {}
+        }
+      }
+    },
+    "tempCustomSubclass": {
+      "description": "",
+      "hasSpellcasting": false,
+      "metadata": {
+        "is2024": false
+      },
+      "name": "",
+      "spellcasting": {
+        "ability": "Intelligence",
+        "casterType": "third",
+        "expandedSpells": "[]",
+        "prepareDaily": false,
+        "spellLists": "[]"
+      }
+    },
+    "tempFeatures": {},
+    "tempFeatureChildren": {}
+  },
+  "systemIntegrants": {
+    "01b4bc8e-5fe9-4f37-9a4d-206868327275": {
+      "_enabled": true,
+      "_id": "01b4bc8e-5fe9-4f37-9a4d-206868327275",
+      "builderDisplayName": "",
+      "calculation": "Set Base",
+      "childIDs": "[]",
+      "createdTime": 1788781869199,
+      "ignoreValue": false,
+      "label": "",
+      "name": "Darkvision",
+      "parentID": "",
+      "shortID": "IGfd37D7j",
+      "source": "",
+      "type": "Sense",
+      "valueFormula": {
+        "flatValue": 0
+      }
+    },
+    "023b3a0b-2707-4790-ab87-ba93c7e71efa": {
+      "_enabled": true,
+      "_id": "023b3a0b-2707-4790-ab87-ba93c7e71efa",
+      "bonusCategory": "[\"Saving Throws\"]",
+      "bonusDetails": "Keep Lowest",
+      "bonusName": "[\"Dexterity\"]",
+      "bonusValue": 1,
+      "builderDisplayName": "",
+      "cascades": {
+        "restrained": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869187,
+      "diceCount": 2,
+      "label": "Restrained",
+      "name": "Restrained",
+      "parentID": "restrained",
+      "shortID": "EwqUSI-Vl",
+      "source": "",
+      "totalRoll": false,
+      "type": "Roll Bonus"
+    },
+    "0640ea7d-0bb8-42dc-99a9-b949bf02c354": {
+      "_enabled": true,
+      "_id": "0640ea7d-0bb8-42dc-99a9-b949bf02c354",
+      "builderDisplayName": "",
+      "cascades": {
+        "petrified": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869170,
+      "damage": "Acid",
+      "defense": "Resistance",
+      "label": "Petrified",
+      "name": "Petrified",
+      "parentID": "petrified",
+      "shortID": "hXjGkLCog",
+      "source": "",
+      "type": "Defense"
+    },
+    "09bf4a7c-ea3b-4291-975e-e9c8b80ae6f1": {
+      "_enabled": true,
+      "_id": "09bf4a7c-ea3b-4291-975e-e9c8b80ae6f1",
+      "bonusCategory": "[\"Attacks\",\"Ability Checks\"]",
+      "bonusDetails": "Keep Lowest",
+      "bonusName": "[]",
+      "bonusValue": 1,
+      "builderDisplayName": "",
+      "cascades": {
+        "poisoned": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869182,
+      "diceCount": 2,
+      "label": "Poisoned",
+      "name": "Poisoned",
+      "parentID": "poisoned",
+      "shortID": "m7DOnNgHu",
+      "source": "",
+      "totalRoll": false,
+      "type": "Roll Bonus"
+    },
+    "22bf4f3a-49a4-42d4-806c-e3622401ba8f": {
+      "_enabled": true,
+      "_id": "22bf4f3a-49a4-42d4-806c-e3622401ba8f",
+      "builderDisplayName": "",
+      "cascades": {
+        "petrified": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869176,
+      "damage": "Poison",
+      "defense": "Resistance",
+      "label": "Petrified",
+      "name": "Petrified",
+      "parentID": "petrified",
+      "shortID": "ADAjc1XKe",
+      "source": "",
+      "type": "Defense"
+    },
+    "22c6fcc4-bccd-4310-bae5-35a98eb2c249": {
+      "_enabled": true,
+      "_id": "22c6fcc4-bccd-4310-bae5-35a98eb2c249",
+      "builderDisplayName": "",
+      "calculation": "Set Value",
+      "cascades": {
+        "paralyzed": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869167,
+      "label": "Paralyzed",
+      "name": "Paralyzed",
+      "parentID": "paralyzed",
+      "shortID": "DtKEUqdyv",
+      "source": "",
+      "speed": "All",
+      "type": "Speed",
+      "valueFormula": {
+        "flatValue": 0
+      }
+    },
+    "24de4203-4ea6-4bd9-a1d8-cc89e4d8a306": {
+      "_enabled": true,
+      "_id": "24de4203-4ea6-4bd9-a1d8-cc89e4d8a306",
+      "builderDisplayName": "",
+      "cascades": {
+        "petrified": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869179,
+      "damage": "Slashing",
+      "defense": "Resistance",
+      "label": "Petrified",
+      "name": "Petrified",
+      "parentID": "petrified",
+      "shortID": "HSIMvkM8N",
+      "source": "",
+      "type": "Defense"
+    },
+    "25e7162e-db76-41e5-b2f4-8757c2b92bed": {
+      "_enabled": true,
+      "_id": "25e7162e-db76-41e5-b2f4-8757c2b92bed",
+      "builderDisplayName": "",
+      "cascades": {
+        "petrified": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869179,
+      "damage": "Thunder",
+      "defense": "Resistance",
+      "label": "Petrified",
+      "name": "Petrified",
+      "parentID": "petrified",
+      "shortID": "RQlTMwxBL",
+      "source": "",
+      "type": "Defense"
+    },
+    "289cbe13-82ff-45e3-9cf5-21bca08b2d42": {
+      "_enabled": true,
+      "_id": "289cbe13-82ff-45e3-9cf5-21bca08b2d42",
+      "bonusCategory": "[\"Attacks\"]",
+      "bonusDetails": "Keep Highest",
+      "bonusName": "[]",
+      "bonusValue": 1,
+      "builderDisplayName": "",
+      "cascades": {
+        "invisible": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869165,
+      "diceCount": 2,
+      "label": "Invisible",
+      "name": "Invisible",
+      "parentID": "invisible",
+      "shortID": "uAwsrddgq",
+      "source": "",
+      "totalRoll": false,
+      "type": "Roll Bonus"
+    },
+    "3b42d38f-afc5-4f2c-bd82-8662c4398919": {
+      "_enabled": true,
+      "_id": "3b42d38f-afc5-4f2c-bd82-8662c4398919",
+      "builderDisplayName": "",
+      "cascades": {
+        "petrified": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869177,
+      "damage": "Psychic",
+      "defense": "Resistance",
+      "label": "Petrified",
+      "name": "Petrified",
+      "parentID": "petrified",
+      "shortID": "uznThsOTX",
+      "source": "",
+      "type": "Defense"
+    },
+    "3db7bbca-197e-4f90-a62d-1949142965a9": {
+      "_enabled": true,
+      "_id": "3db7bbca-197e-4f90-a62d-1949142965a9",
+      "builderDisplayName": "",
+      "cascades": {
+        "petrified": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "condition": "Poisoned",
+      "createdTime": 1788781869180,
+      "defense": "Immunity",
+      "label": "Petrified",
+      "name": "Petrified",
+      "parentID": "petrified",
+      "shortID": "YhmNWF6Ub",
+      "source": "",
+      "type": "Defense"
+    },
+    "4824f8c4-b724-4f39-b5f8-d63e6e544065": {
+      "_enabled": true,
+      "_id": "4824f8c4-b724-4f39-b5f8-d63e6e544065",
+      "bonusCategory": "[\"Attacks\"]",
+      "bonusDetails": "Keep Lowest",
+      "bonusName": "[]",
+      "bonusValue": 1,
+      "builderDisplayName": "",
+      "cascades": {
+        "blinded": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869160,
+      "diceCount": 2,
+      "label": "Blinded",
+      "name": "Blinded",
+      "parentID": "blinded",
+      "shortID": "h6ca7wdC5",
+      "source": "",
+      "totalRoll": false,
+      "type": "Roll Bonus"
+    },
+    "483cf1a8-6c99-4bfd-8998-12b0ec51033b": {
+      "_enabled": true,
+      "_id": "483cf1a8-6c99-4bfd-8998-12b0ec51033b",
+      "builderDisplayName": "",
+      "cascades": {
+        "petrified": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869173,
+      "damage": "Force",
+      "defense": "Resistance",
+      "label": "Petrified",
+      "name": "Petrified",
+      "parentID": "petrified",
+      "shortID": "Q1cpobrVl",
+      "source": "",
+      "type": "Defense"
+    },
+    "5f05623e-ef8e-4f36-ad86-718bffabb523": {
+      "_enabled": true,
+      "_id": "5f05623e-ef8e-4f36-ad86-718bffabb523",
+      "builderDisplayName": "",
+      "calculation": "Set Value",
+      "cascades": {
+        "restrained": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869185,
+      "label": "Restrained",
+      "name": "Restrained",
+      "parentID": "restrained",
+      "shortID": "YYi1J5Xxw",
+      "source": "",
+      "speed": "All",
+      "type": "Speed",
+      "valueFormula": {
+        "flatValue": 0
+      }
+    },
+    "5fc4780f-5d19-476f-bfc4-eddf4d7166ae": {
+      "_enabled": true,
+      "_id": "5fc4780f-5d19-476f-bfc4-eddf4d7166ae",
+      "builderDisplayName": "",
+      "cascades": {
+        "petrified": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869172,
+      "damage": "Cold",
+      "defense": "Resistance",
+      "label": "Petrified",
+      "name": "Petrified",
+      "parentID": "petrified",
+      "shortID": "dYG-RCEFH",
+      "source": "",
+      "type": "Defense"
+    },
+    "60d8c195-d613-46da-bb22-50f9a18e681e": {
+      "_enabled": true,
+      "_id": "60d8c195-d613-46da-bb22-50f9a18e681e",
+      "bonusCategory": "[\"Attacks\"]",
+      "bonusDetails": "Keep Lowest",
+      "bonusName": "[]",
+      "bonusValue": 1,
+      "builderDisplayName": "",
+      "cascades": {
+        "restrained": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869186,
+      "diceCount": 2,
+      "label": "Restrained",
+      "name": "Restrained",
+      "parentID": "restrained",
+      "shortID": "o8VASUFqX",
+      "source": "",
+      "totalRoll": false,
+      "type": "Roll Bonus"
+    },
+    "664e949d-8a7b-4cb2-92b8-618c43b56fce": {
+      "_enabled": true,
+      "_id": "664e949d-8a7b-4cb2-92b8-618c43b56fce",
+      "builderDisplayName": "",
+      "cascades": {
+        "petrified": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869176,
+      "damage": "Piercing",
+      "defense": "Resistance",
+      "label": "Petrified",
+      "name": "Petrified",
+      "parentID": "petrified",
+      "shortID": "EMpTZEKFo",
+      "source": "",
+      "type": "Defense"
+    },
+    "7372af50-e5c3-4216-baa5-9cb8ceeecb1a": {
+      "_enabled": true,
+      "_id": "7372af50-e5c3-4216-baa5-9cb8ceeecb1a",
+      "builderDisplayName": "",
+      "cascades": {
+        "petrified": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869171,
+      "damage": "Bludgeoning",
+      "defense": "Resistance",
+      "label": "Petrified",
+      "name": "Petrified",
+      "parentID": "petrified",
+      "shortID": "kjZoXpECS",
+      "source": "",
+      "type": "Defense"
+    },
+    "7fbb2c67-e727-4c7f-958a-ac6ba5c3cbf2": {
+      "_enabled": true,
+      "_id": "7fbb2c67-e727-4c7f-958a-ac6ba5c3cbf2",
+      "builderDisplayName": "",
+      "calculation": "Set Value",
+      "cascades": {
+        "unconscious": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869190,
+      "label": "Unconscious",
+      "name": "Unconscious",
+      "parentID": "unconscious",
+      "shortID": "iML1gnoGv",
+      "source": "",
+      "speed": "All",
+      "type": "Speed",
+      "valueFormula": {
+        "flatValue": 0
+      }
+    },
+    "85a941d3-523c-49cb-87c4-aedd420f7a4a": {
+      "_enabled": true,
+      "_id": "85a941d3-523c-49cb-87c4-aedd420f7a4a",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "classID": "",
+      "createdTime": 1788781869159,
+      "label": "",
+      "level": 0,
+      "name": "",
+      "parentID": "",
+      "shortID": "hucLiIFI9",
+      "source": "",
+      "subClassID": "",
+      "totalLevel": 1,
+      "type": "Class Level"
+    },
+    "85cbad8e-128c-443a-9e9b-0aa05bcd525f": {
+      "_enabled": true,
+      "_id": "85cbad8e-128c-443a-9e9b-0aa05bcd525f",
+      "builderDisplayName": "",
+      "cascades": {
+        "petrified": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869174,
+      "damage": "Lightning",
+      "defense": "Resistance",
+      "label": "Petrified",
+      "name": "Petrified",
+      "parentID": "petrified",
+      "shortID": "BARa9Qjb7",
+      "source": "",
+      "type": "Defense"
+    },
+    "91919df6-e162-41d1-9b5c-8354f3d80f5f": {
+      "_enabled": true,
+      "_id": "91919df6-e162-41d1-9b5c-8354f3d80f5f",
+      "builderDisplayName": "",
+      "cascades": {
+        "petrified": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869178,
+      "damage": "Radiant",
+      "defense": "Resistance",
+      "label": "Petrified",
+      "name": "Petrified",
+      "parentID": "petrified",
+      "shortID": "72xs7u1s3",
+      "source": "",
+      "type": "Defense"
+    },
+    "95bef298-3a6b-4272-9bc8-40d47b75b510": {
+      "_enabled": true,
+      "_id": "95bef298-3a6b-4272-9bc8-40d47b75b510",
+      "bonusCategory": "[\"Attacks\"]",
+      "bonusDetails": "Keep Lowest",
+      "bonusName": "[]",
+      "bonusValue": 1,
+      "builderDisplayName": "",
+      "cascades": {
+        "prone": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869184,
+      "diceCount": 2,
+      "label": "Prone",
+      "name": "Prone",
+      "parentID": "prone",
+      "shortID": "8zGyjxQE4",
+      "source": "",
+      "totalRoll": false,
+      "type": "Roll Bonus"
+    },
+    "a7c02976-872a-4f89-a19b-15ffca441ad1": {
+      "_enabled": true,
+      "_id": "a7c02976-872a-4f89-a19b-15ffca441ad1",
+      "builderDisplayName": "",
+      "cascades": {
+        "petrified": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869172,
+      "damage": "Fire",
+      "defense": "Resistance",
+      "label": "Petrified",
+      "name": "Petrified",
+      "parentID": "petrified",
+      "shortID": "i0y8AoQMA",
+      "source": "",
+      "type": "Defense"
+    },
+    "a9e92e33-76fa-49fa-9b3a-e32151422dd2": {
+      "_enabled": true,
+      "_id": "a9e92e33-76fa-49fa-9b3a-e32151422dd2",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869194,
+      "label": "",
+      "name": "",
+      "parentID": "",
+      "shortID": "uZ0I-5haJ",
+      "source": "",
+      "type": "Exhaustion",
+      "value": 0
+    },
+    "b45ca680-4668-4150-bb51-147eb60828ba": {
+      "_enabled": true,
+      "_id": "b45ca680-4668-4150-bb51-147eb60828ba",
+      "builderDisplayName": "",
+      "cascades": {
+        "petrified": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869175,
+      "damage": "Necrotic",
+      "defense": "Resistance",
+      "label": "Petrified",
+      "name": "Petrified",
+      "parentID": "petrified",
+      "shortID": "yAnZcLFWF",
+      "source": "",
+      "type": "Defense"
+    },
+    "b72491fd-3210-40ab-86f3-5abfb3a1ab8d": {
+      "_enabled": true,
+      "_id": "b72491fd-3210-40ab-86f3-5abfb3a1ab8d",
+      "builderDisplayName": "",
+      "calculation": "Set Value",
+      "cascades": {
+        "grappled": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869163,
+      "label": "Grappled",
+      "name": "Grappled",
+      "parentID": "grappled",
+      "shortID": "MxpCXJZwG",
+      "source": "",
+      "speed": "All",
+      "type": "Speed",
+      "valueFormula": {
+        "flatValue": 0
+      }
+    },
+    "baba9356-c539-40b7-beae-0726877511d6": {
+      "_enabled": true,
+      "_id": "baba9356-c539-40b7-beae-0726877511d6",
+      "builderDisplayName": "",
+      "calculation": "Set Value",
+      "cascades": {
+        "stunned": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869189,
+      "label": "Stunned",
+      "name": "Stunned",
+      "parentID": "stunned",
+      "shortID": "tIfFdXp9s",
+      "source": "",
+      "speed": "All",
+      "type": "Speed",
+      "valueFormula": {
+        "flatValue": 0
+      }
+    },
+    "bf51ab7d-e218-479c-98d4-578b3f7ecd3a": {
+      "_enabled": true,
+      "_id": "bf51ab7d-e218-479c-98d4-578b3f7ecd3a",
+      "bonusCategory": "[\"Attacks\",\"Ability Checks\"]",
+      "bonusDetails": "Keep Lowest",
+      "bonusName": "[]",
+      "bonusValue": 1,
+      "builderDisplayName": "",
+      "cascades": {
+        "frightened": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869162,
+      "diceCount": 2,
+      "label": "Frightened",
+      "name": "Frightened",
+      "parentID": "frightened",
+      "shortID": "g1NA9oG8b",
+      "source": "",
+      "totalRoll": false,
+      "type": "Roll Bonus"
+    },
+    "blinded": {
+      "_active": false,
+      "_enabled": true,
+      "_id": "blinded",
+      "builderDisplayName": "",
+      "childIDs": "[\"4824f8c4-b724-4f39-b5f8-d63e6e544065\"]",
+      "createdTime": 1788781869159,
+      "custom": false,
+      "defaultName": "Blinded",
+      "description": "A blinded creature can't see and automatically fails any ability check that requires sight.\n\nAttack rolls against the creature have advantage, and the creature's attack rolls have disadvantage.",
+      "label": "",
+      "name": "Blinded",
+      "parentID": "",
+      "shortID": "F1fM5Ls5f",
+      "source": "",
+      "type": "Condition"
+    },
+    "charmed": {
+      "_active": false,
+      "_enabled": true,
+      "_id": "charmed",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869161,
+      "custom": false,
+      "defaultName": "Charmed",
+      "description": "A charmed creature can't attack the charmer or target the charmer with harmful abilities or magical effects.\n\nThe charmer has advantage on any ability check to interact socially with the creature.",
+      "label": "",
+      "name": "Charmed",
+      "parentID": "",
+      "shortID": "tXRmHKefE",
+      "source": "",
+      "type": "Condition"
+    },
+    "combat-actions-default": {
+      "_enabled": true,
+      "_id": "combat-actions-default",
+      "actionType": "Action",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869239,
+      "description": "Attack, Dash, Disengage, Dodge, Help, Hide, Influence, Magic, Ready, Search, Study, Utilize",
+      "excludeFamilialResources": false,
+      "label": "",
+      "name": "Actions in Combat",
+      "parentID": "",
+      "shortID": "0ZkUUJeEy",
+      "source": "",
+      "type": "Action"
+    },
+    "combat-reactions-default": {
+      "_enabled": true,
+      "_id": "combat-reactions-default",
+      "actionType": "Reaction",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869240,
+      "description": "Opportunity Attack",
+      "excludeFamilialResources": false,
+      "label": "",
+      "name": "Reactions in Combat",
+      "parentID": "",
+      "shortID": "O2voYwpiQ",
+      "source": "",
+      "type": "Action"
+    },
+    "copper": {
+      "_enabled": true,
+      "_id": "copper",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "conversion": {
+        "target": ""
+      },
+      "createdTime": 1788781869195,
+      "label": "",
+      "name": "Copper",
+      "parentID": "",
+      "shortID": "RZfF-ZJgB",
+      "source": "",
+      "type": "Currency",
+      "value": 0
+    },
+    "deafened": {
+      "_active": false,
+      "_enabled": true,
+      "_id": "deafened",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869161,
+      "custom": false,
+      "defaultName": "Deafened",
+      "description": "A deafened creature can't hear and automatically fails any ability check that requires hearing.",
+      "label": "",
+      "name": "Deafened",
+      "parentID": "",
+      "shortID": "VSYr2xc1X",
+      "source": "",
+      "type": "Condition"
+    },
+    "electrum": {
+      "_enabled": true,
+      "_id": "electrum",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "conversion": {
+        "amountOfTarget": 5,
+        "target": "silver"
+      },
+      "createdTime": 1788781869195,
+      "label": "",
+      "name": "Electrum",
+      "parentID": "",
+      "shortID": "AhYdKMtCc",
+      "source": "",
+      "type": "Currency",
+      "value": 0
+    },
+    "fc95c37a-16d1-4def-a082-8101958d1dbf": {
+      "_enabled": true,
+      "_id": "fc95c37a-16d1-4def-a082-8101958d1dbf",
+      "builderDisplayName": "",
+      "calculation": "Set Value",
+      "cascades": {
+        "petrified": "[\"Activate\"]"
+      },
+      "childIDs": "[]",
+      "createdTime": 1788781869168,
+      "label": "Petrified",
+      "name": "Petrified",
+      "parentID": "petrified",
+      "shortID": "vHoYLT8c4",
+      "source": "",
+      "speed": "All",
+      "type": "Speed",
+      "valueFormula": {
+        "flatValue": 0
+      }
+    },
+    "frightened": {
+      "_active": false,
+      "_enabled": true,
+      "_id": "frightened",
+      "builderDisplayName": "",
+      "childIDs": "[\"bf51ab7d-e218-479c-98d4-578b3f7ecd3a\"]",
+      "createdTime": 1788781869162,
+      "custom": false,
+      "defaultName": "Frightened",
+      "description": "A frightened creature has disadvantage on ability checks and attack rolls while the source of its fear is within line of sight.\n\nThe creature can't willingly move closer to the source of its fear.",
+      "label": "",
+      "name": "Frightened",
+      "parentID": "",
+      "shortID": "gjw28zy7w",
+      "source": "",
+      "type": "Condition"
+    },
+    "gold": {
+      "_enabled": true,
+      "_id": "gold",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "conversion": {
+        "amountOfTarget": 10,
+        "target": "silver"
+      },
+      "createdTime": 1788781869194,
+      "label": "",
+      "name": "Gold",
+      "parentID": "",
+      "shortID": "DN6gH884Z",
+      "source": "",
+      "type": "Currency",
+      "value": 0
+    },
+    "grappled": {
+      "_active": false,
+      "_enabled": true,
+      "_id": "grappled",
+      "builderDisplayName": "",
+      "childIDs": "[\"b72491fd-3210-40ab-86f3-5abfb3a1ab8d\"]",
+      "createdTime": 1788781869163,
+      "custom": false,
+      "defaultName": "Grappled",
+      "description": "A grappled creature's speed becomes 0, and it can't benefit from any bonus to its speed.\n\nThe condition ends if the grappler is incapacitated.\n\nThe condition also ends if an effect removes the grappled creature from the reach of the grappler or grappling effect, such as when a creature is hurled away by the thunderwave spell.",
+      "label": "",
+      "name": "Grappled",
+      "parentID": "",
+      "shortID": "g9hSMk8lK",
+      "source": "",
+      "type": "Condition"
+    },
+    "incapacitated": {
+      "_active": false,
+      "_enabled": true,
+      "_id": "incapacitated",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869164,
+      "custom": false,
+      "defaultName": "Incapacitated",
+      "description": "An incapacitated creature can't take actions or reactions.",
+      "label": "",
+      "name": "Incapacitated",
+      "parentID": "",
+      "shortID": "jpMbzYPvd",
+      "source": "",
+      "type": "Condition"
+    },
+    "invisible": {
+      "_active": false,
+      "_enabled": true,
+      "_id": "invisible",
+      "builderDisplayName": "",
+      "childIDs": "[\"289cbe13-82ff-45e3-9cf5-21bca08b2d42\"]",
+      "createdTime": 1788781869164,
+      "custom": false,
+      "defaultName": "Invisible",
+      "description": "An invisible creature is impossible to see without the aid of magic or a special sense. For the purpose of hiding, the creature is heavily obscured. The creature's location can be detected by any noise it makes or any tracks it leaves.\n\nAttack rolls against the creature have disadvantage, and the creature's attack rolls have advantage.",
+      "label": "",
+      "name": "Invisible",
+      "parentID": "",
+      "shortID": "FSTGKUFLC",
+      "source": "",
+      "type": "Condition"
+    },
+    "paralyzed": {
+      "_active": false,
+      "_enabled": true,
+      "_id": "paralyzed",
+      "builderDisplayName": "",
+      "childIDs": "[\"22c6fcc4-bccd-4310-bae5-35a98eb2c249\"]",
+      "createdTime": 1788781869166,
+      "custom": false,
+      "defaultName": "Paralyzed",
+      "description": "A paralyzed creature is incapacitated and can't move or speak.\n\nThe creature automatically fails Strength and Dexterity saving throws.\n\nAttack rolls against the creature have advantage.\n\nAny attack that hits the creature is a critical hit if the attacker is within 5 feet of the creature.",
+      "label": "",
+      "name": "Paralyzed",
+      "parentID": "",
+      "shortID": "uIIp-3SyO",
+      "source": "",
+      "type": "Condition"
+    },
+    "petrified": {
+      "_active": false,
+      "_enabled": true,
+      "_id": "petrified",
+      "builderDisplayName": "",
+      "childIDs": "[\"fc95c37a-16d1-4def-a082-8101958d1dbf\",\"0640ea7d-0bb8-42dc-99a9-b949bf02c354\",\"7372af50-e5c3-4216-baa5-9cb8ceeecb1a\",\"5fc4780f-5d19-476f-bfc4-eddf4d7166ae\",\"a7c02976-872a-4f89-a19b-15ffca441ad1\",\"483cf1a8-6c99-4bfd-8998-12b0ec51033b\",\"85cbad8e-128c-443a-9e9b-0aa05bcd525f\",\"b45ca680-4668-4150-bb51-147eb60828ba\",\"664e949d-8a7b-4cb2-92b8-618c43b56fce\",\"22bf4f3a-49a4-42d4-806c-e3622401ba8f\",\"3b42d38f-afc5-4f2c-bd82-8662c4398919\",\"91919df6-e162-41d1-9b5c-8354f3d80f5f\",\"24de4203-4ea6-4bd9-a1d8-cc89e4d8a306\",\"25e7162e-db76-41e5-b2f4-8757c2b92bed\",\"3db7bbca-197e-4f90-a62d-1949142965a9\"]",
+      "createdTime": 1788781869167,
+      "custom": false,
+      "defaultName": "Petrified",
+      "description": "A petrified creature is transformed, along with any nonmagical object it is wearing or carrying, into a solid inanimate substance (usually stone). Its weight increases by a factor of ten, and it ceases aging.\n\nThe creature is incapacitated, can't move or speak, and is unaware of its surroundings.\n\nAttack rolls against the creature have advantage.\n\nThe creature automatically fails Strength and Dexterity saving throws.\n\nThe creature has resistance to all damage.\n\nThe creature is immune to poison and disease, although a poison or disease already in its system is suspended, not neutralized.",
+      "label": "",
+      "name": "Petrified",
+      "parentID": "",
+      "shortID": "mE7Q76ob2",
+      "source": "",
+      "type": "Condition"
+    },
+    "platinum": {
+      "_enabled": true,
+      "_id": "platinum",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "conversion": {
+        "amountOfTarget": 10,
+        "target": "gold"
+      },
+      "createdTime": 1788781869194,
+      "label": "",
+      "name": "Platinum",
+      "parentID": "",
+      "shortID": "1l3A3wJxf",
+      "source": "",
+      "type": "Currency",
+      "value": 0
+    },
+    "poisoned": {
+      "_active": false,
+      "_enabled": true,
+      "_id": "poisoned",
+      "builderDisplayName": "",
+      "childIDs": "[\"09bf4a7c-ea3b-4291-975e-e9c8b80ae6f1\"]",
+      "createdTime": 1788781869181,
+      "custom": false,
+      "defaultName": "Poisoned",
+      "description": "A poisoned creature has disadvantage on attack rolls and ability checks.",
+      "label": "",
+      "name": "Poisoned",
+      "parentID": "",
+      "shortID": "tIN5ynzQL",
+      "source": "",
+      "type": "Condition"
+    },
+    "prone": {
+      "_active": false,
+      "_enabled": true,
+      "_id": "prone",
+      "builderDisplayName": "",
+      "childIDs": "[\"95bef298-3a6b-4272-9bc8-40d47b75b510\"]",
+      "createdTime": 1788781869183,
+      "custom": false,
+      "defaultName": "Prone",
+      "description": "A prone creature's only movement option is to crawl, unless it stands up and thereby ends the condition.\n\nThe creature has disadvantage on attack rolls.\n\nAn attack roll against the creature has advantage if the attacker is within 5 feet of the creature. Otherwise, the attack roll has disadvantage.",
+      "label": "",
+      "name": "Prone",
+      "parentID": "",
+      "shortID": "8egNcQUws",
+      "source": "",
+      "type": "Condition"
+    },
+    "restrained": {
+      "_active": false,
+      "_enabled": true,
+      "_id": "restrained",
+      "builderDisplayName": "",
+      "childIDs": "[\"5f05623e-ef8e-4f36-ad86-718bffabb523\",\"60d8c195-d613-46da-bb22-50f9a18e681e\",\"023b3a0b-2707-4790-ab87-ba93c7e71efa\"]",
+      "createdTime": 1788781869185,
+      "custom": false,
+      "defaultName": "Restrained",
+      "description": "A restrained creature's speed becomes 0, and it can't benefit from any bonus to its speed.\n\nAttack rolls against the creature have advantage, and the creature's attack rolls have disadvantage.\n\nThe creature has disadvantage on Dexterity saving throws.",
+      "label": "",
+      "name": "Restrained",
+      "parentID": "",
+      "shortID": "OCAKGzTLp",
+      "source": "",
+      "type": "Condition"
+    },
+    "silver": {
+      "_enabled": true,
+      "_id": "silver",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "conversion": {
+        "amountOfTarget": 10,
+        "target": "copper"
+      },
+      "createdTime": 1788781869195,
+      "label": "",
+      "name": "Silver",
+      "parentID": "",
+      "shortID": "61Vy-EWQx",
+      "source": "",
+      "type": "Currency",
+      "value": 0
+    },
+    "skill-acrobatics": {
+      "_enabled": true,
+      "_id": "skill-acrobatics",
+      "ability": "Dexterity",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869201,
+      "custom": false,
+      "label": "",
+      "name": "Acrobatics",
+      "parentID": "",
+      "shortID": "mXZ117jQb",
+      "showAsPassive": false,
+      "source": "",
+      "type": "Skill"
+    },
+    "skill-animal-handling": {
+      "_enabled": true,
+      "_id": "skill-animal-handling",
+      "ability": "Wisdom",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869207,
+      "custom": false,
+      "label": "",
+      "name": "Animal Handling",
+      "parentID": "",
+      "shortID": "mdQsp3WbJ",
+      "showAsPassive": false,
+      "source": "",
+      "type": "Skill"
+    },
+    "skill-arcana": {
+      "_enabled": true,
+      "_id": "skill-arcana",
+      "ability": "Intelligence",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869203,
+      "custom": false,
+      "label": "",
+      "name": "Arcana",
+      "parentID": "",
+      "shortID": "UbaqOCFhi",
+      "showAsPassive": false,
+      "source": "",
+      "type": "Skill"
+    },
+    "skill-athletics": {
+      "_enabled": true,
+      "_id": "skill-athletics",
+      "ability": "Strength",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869200,
+      "custom": false,
+      "label": "",
+      "name": "Athletics",
+      "parentID": "",
+      "shortID": "0Dj8rajVA",
+      "showAsPassive": false,
+      "source": "",
+      "type": "Skill"
+    },
+    "skill-deception": {
+      "_enabled": true,
+      "_id": "skill-deception",
+      "ability": "Charisma",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869210,
+      "custom": false,
+      "label": "",
+      "name": "Deception",
+      "parentID": "",
+      "shortID": "jIyl0bTxW",
+      "showAsPassive": false,
+      "source": "",
+      "type": "Skill"
+    },
+    "skill-history": {
+      "_enabled": true,
+      "_id": "skill-history",
+      "ability": "Intelligence",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869204,
+      "custom": false,
+      "label": "",
+      "name": "History",
+      "parentID": "",
+      "shortID": "ZTd-Kp2Np",
+      "showAsPassive": false,
+      "source": "",
+      "type": "Skill"
+    },
+    "skill-insight": {
+      "_enabled": true,
+      "_id": "skill-insight",
+      "ability": "Wisdom",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869208,
+      "custom": false,
+      "label": "",
+      "name": "Insight",
+      "parentID": "",
+      "shortID": "Qhd2v0UXg",
+      "showAsPassive": true,
+      "source": "",
+      "type": "Skill"
+    },
+    "skill-intimidation": {
+      "_enabled": true,
+      "_id": "skill-intimidation",
+      "ability": "Charisma",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869212,
+      "custom": false,
+      "label": "",
+      "name": "Intimidation",
+      "parentID": "",
+      "shortID": "YtKZvTt6j",
+      "showAsPassive": false,
+      "source": "",
+      "type": "Skill"
+    },
+    "skill-investigation": {
+      "_enabled": true,
+      "_id": "skill-investigation",
+      "ability": "Intelligence",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869204,
+      "custom": false,
+      "label": "",
+      "name": "Investigation",
+      "parentID": "",
+      "shortID": "b-J-DyPns",
+      "showAsPassive": true,
+      "source": "",
+      "type": "Skill"
+    },
+    "skill-medicine": {
+      "_enabled": true,
+      "_id": "skill-medicine",
+      "ability": "Wisdom",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869208,
+      "custom": false,
+      "label": "",
+      "name": "Medicine",
+      "parentID": "",
+      "shortID": "hr67E045h",
+      "showAsPassive": false,
+      "source": "",
+      "type": "Skill"
+    },
+    "skill-nature": {
+      "_enabled": true,
+      "_id": "skill-nature",
+      "ability": "Intelligence",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869205,
+      "custom": false,
+      "label": "",
+      "name": "Nature",
+      "parentID": "",
+      "shortID": "qj8z1xZM2",
+      "showAsPassive": false,
+      "source": "",
+      "type": "Skill"
+    },
+    "skill-perception": {
+      "_enabled": true,
+      "_id": "skill-perception",
+      "ability": "Wisdom",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869209,
+      "custom": false,
+      "label": "",
+      "name": "Perception",
+      "parentID": "",
+      "shortID": "EhF7wHpJy",
+      "showAsPassive": true,
+      "source": "",
+      "type": "Skill"
+    },
+    "skill-performance": {
+      "_enabled": true,
+      "_id": "skill-performance",
+      "ability": "Charisma",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869213,
+      "custom": false,
+      "label": "",
+      "name": "Performance",
+      "parentID": "",
+      "shortID": "k-wMJv0vU",
+      "showAsPassive": false,
+      "source": "",
+      "type": "Skill"
+    },
+    "skill-persuasion": {
+      "_enabled": true,
+      "_id": "skill-persuasion",
+      "ability": "Charisma",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869214,
+      "custom": false,
+      "label": "",
+      "name": "Persuasion",
+      "parentID": "",
+      "shortID": "BQzx5h5O8",
+      "showAsPassive": false,
+      "source": "",
+      "type": "Skill"
+    },
+    "skill-religion": {
+      "_enabled": true,
+      "_id": "skill-religion",
+      "ability": "Intelligence",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869206,
+      "custom": false,
+      "label": "",
+      "name": "Religion",
+      "parentID": "",
+      "shortID": "QzDqPi2mz",
+      "showAsPassive": false,
+      "source": "",
+      "type": "Skill"
+    },
+    "skill-sleight-of-hand": {
+      "_enabled": true,
+      "_id": "skill-sleight-of-hand",
+      "ability": "Dexterity",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869201,
+      "custom": false,
+      "label": "",
+      "name": "Sleight of Hand",
+      "parentID": "",
+      "shortID": "Hjm8zVFTI",
+      "showAsPassive": false,
+      "source": "",
+      "type": "Skill"
+    },
+    "skill-stealth": {
+      "_enabled": true,
+      "_id": "skill-stealth",
+      "ability": "Dexterity",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869202,
+      "custom": false,
+      "label": "",
+      "name": "Stealth",
+      "parentID": "",
+      "shortID": "8DtbdiVjB",
+      "showAsPassive": false,
+      "source": "",
+      "type": "Skill"
+    },
+    "skill-survival": {
+      "_enabled": true,
+      "_id": "skill-survival",
+      "ability": "Wisdom",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869210,
+      "custom": false,
+      "label": "",
+      "name": "Survival",
+      "parentID": "",
+      "shortID": "dnXysbMTw",
+      "showAsPassive": false,
+      "source": "",
+      "type": "Skill"
+    },
+    "stunned": {
+      "_active": false,
+      "_enabled": true,
+      "_id": "stunned",
+      "builderDisplayName": "",
+      "childIDs": "[\"baba9356-c539-40b7-beae-0726877511d6\"]",
+      "createdTime": 1788781869188,
+      "custom": false,
+      "defaultName": "Stunned",
+      "description": "A stunned creature is incapacitated, can't move, and can speak only falteringly.\n\nThe creature automatically fails Strength and Dexterity saving throws.\n\nAttack rolls against the creature have advantage.",
+      "label": "",
+      "name": "Stunned",
+      "parentID": "",
+      "shortID": "shKtKoSIa",
+      "source": "",
+      "type": "Condition"
+    },
+    "unarmed-strike": {
+      "_enabled": true,
+      "_id": "unarmed-strike",
+      "actionType": "Action",
+      "attack": {
+        "abilityBonus": "Strength",
+        "proficiencyLevel": "Proficient",
+        "type": "Melee"
+      },
+      "builderDisplayName": "",
+      "childIDs": "[\"unarmed-strike-damage\"]",
+      "createdTime": 1788781869157,
+      "description": "Instead of using a weapon to make a melee weapon attack, you can use an unarmed strike: a punch, kick, head-butt, or similar forceful blow (none of which count as weapons). On a hit, an unarmed strike deals bludgeoning damage equal to 1 + your Strength modifier. You are proficient with your unarmed strikes.",
+      "label": "",
+      "name": "Unarmed Strike",
+      "parentID": "",
+      "shortID": "0HFQ7Msch",
+      "source": "",
+      "type": "Attack"
+    },
+    "unarmed-strike-damage": {
+      "_bonus": 1,
+      "_enabled": true,
+      "_id": "unarmed-strike-damage",
+      "ability": "auto",
+      "builderDisplayName": "",
+      "childIDs": "[]",
+      "createdTime": 1788781869157,
+      "critDiceSize": "",
+      "damageType": "Bludgeoning",
+      "diceSize": "",
+      "label": "",
+      "name": "Unarmed Strike Damage",
+      "overrideCrit": false,
+      "parentID": "unarmed-strike",
+      "shortID": "p6HzT7GGJ",
+      "source": "",
+      "type": "Damage"
+    },
+    "unconscious": {
+      "_active": false,
+      "_enabled": true,
+      "_id": "unconscious",
+      "builderDisplayName": "",
+      "childIDs": "[\"7fbb2c67-e727-4c7f-958a-ac6ba5c3cbf2\"]",
+      "createdTime": 1788781869190,
+      "custom": false,
+      "defaultName": "Unconscious",
+      "description": "An unconscious creature is incapacitated, can't move or speak, and is unaware of its surroundings.\n\nThe creature drops whatever it's holding and falls prone.\n\nThe creature automatically fails Strength and Dexterity saving throws.\n\nAttack rolls against the creature have advantage.\n\nAny attack that hits the creature is a critical hit if the attacker is within 5 feet of the creature.",
+      "label": "",
+      "name": "Unconscious",
+      "parentID": "",
+      "shortID": "2xNK-f-wr",
+      "source": "",
+      "type": "Condition"
+    }
+  }
+}

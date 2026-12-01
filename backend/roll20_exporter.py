@@ -1,27 +1,25 @@
 """
-Roll20 D&D 5e OGL Character Sheet Exporter (VTTES / Roll20 schema_version 3).
-Generates a 100% compatible Roll20 character JSON matching the exact attribute,
-repeating section, attack macro, spell card, and token action schema used in Roll20.
+Roll20 D&D 2024 Character Sheet Exporter (Beacon Engine: dnd2024byroll20, schema_version 1, sheetVersion 25).
+Generates an official Roll20 2024 character JSON identical in structure to native Roll20 D&D 2024 exports,
+with strict zero-duplication across attributes, integrants, features, proficiencies, items, and spells.
 """
 from __future__ import annotations
 
+import copy
 import json
 import re
 import secrets
+import time
+from pathlib import Path
 from typing import Any
 
 from scripts.sync_5etools import strip_5e_tags
 
-# Roll20 push ID alphabet WITHOUT underscore so repeating_<section>_<rowId>_<field>
-# never splits prematurely on underscores inside row IDs.
-R20_SAFE_CHARS = "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-R20_SAFE_ALNUM = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+DEFAULTS_PATH = DATA_DIR / "roll20_2024_defaults.json"
 
-
-def gen_r20_id(prefix: str = "-OZ") -> str:
-    rem = 20 - len(prefix)
-    return prefix + "".join(secrets.choice(R20_SAFE_ALNUM) for _ in range(rem))
-
+R20_ALNUM = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+R20_NANO = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
 
 APPLIED_UPDATES_V421 = (
     "upgrade_to_4_2_1,fix_spell_attacks,fix_pc_skill_and_saving_rolls,"
@@ -37,47 +35,88 @@ APPLIED_UPDATES_V421 = (
 )
 
 ABILITY_MAP = [
-    ("str", "strength", "str"),
-    ("dex", "dexterity", "dex"),
-    ("con", "constitution", "con"),
-    ("int", "intelligence", "int"),
-    ("wis", "wisdom", "wis"),
-    ("cha", "charisma", "cha"),
+    ("str", "strength", "Strength"),
+    ("dex", "dexterity", "Dexterity"),
+    ("con", "constitution", "Constitution"),
+    ("int", "intelligence", "Intelligence"),
+    ("wis", "wisdom", "Wisdom"),
+    ("cha", "charisma", "Charisma"),
 ]
 
 SKILL_MAP = [
-    ("athletics", "athletics", "strength"),
-    ("acrobatics", "acrobatics", "dexterity"),
-    ("sleight of hand", "sleight_of_hand", "dexterity"),
-    ("stealth", "stealth", "dexterity"),
-    ("arcana", "arcana", "intelligence"),
-    ("history", "history", "intelligence"),
-    ("investigation", "investigation", "intelligence"),
-    ("nature", "nature", "intelligence"),
-    ("religion", "religion", "intelligence"),
-    ("animal handling", "animal_handling", "wisdom"),
-    ("insight", "insight", "wisdom"),
-    ("medicine", "medicine", "wisdom"),
-    ("perception", "perception", "wisdom"),
-    ("survival", "survival", "wisdom"),
-    ("deception", "deception", "charisma"),
-    ("intimidation", "intimidation", "charisma"),
-    ("performance", "performance", "charisma"),
-    ("persuasion", "persuasion", "charisma"),
+    ("athletics", "athletics", "Athletics", "Strength"),
+    ("acrobatics", "acrobatics", "Acrobatics", "Dexterity"),
+    ("sleight of hand", "sleight_of_hand", "Sleight of Hand", "Dexterity"),
+    ("stealth", "stealth", "Stealth", "Dexterity"),
+    ("arcana", "arcana", "Arcana", "Intelligence"),
+    ("history", "history", "History", "Intelligence"),
+    ("investigation", "investigation", "Investigation", "Intelligence"),
+    ("nature", "nature", "Nature", "Intelligence"),
+    ("religion", "religion", "Religion", "Intelligence"),
+    ("animal handling", "animal_handling", "Animal Handling", "Wisdom"),
+    ("insight", "insight", "Insight", "Wisdom"),
+    ("medicine", "medicine", "Medicine", "Wisdom"),
+    ("perception", "perception", "Perception", "Wisdom"),
+    ("survival", "survival", "Survival", "Wisdom"),
+    ("deception", "deception", "Deception", "Charisma"),
+    ("intimidation", "intimidation", "Intimidation", "Charisma"),
+    ("performance", "performance", "Performance", "Charisma"),
+    ("persuasion", "persuasion", "Persuasion", "Charisma"),
 ]
 
-ALIGNMENT_SHORT = {
-    "Lawful Good": "LG",
-    "Neutral Good": "NG",
-    "Chaotic Good": "CG",
-    "Lawful Neutral": "LN",
-    "Neutral": "N",
-    "Chaotic Neutral": "CN",
-    "Lawful Evil": "LE",
-    "Neutral Evil": "NE",
-    "Chaotic Evil": "CE",
-    "Unaligned": "Unaligned",
+LEVEL_WORDS = {
+    0: "CANTRIP",
+    1: "FIRST",
+    2: "SECOND",
+    3: "THIRD",
+    4: "FOURTH",
+    5: "FIFTH",
+    6: "SIXTH",
+    7: "SEVENTH",
+    8: "EIGHTH",
+    9: "NINTH",
 }
+
+KINGDOM_ACTIONS = [
+    ("kingdom_culture_action", "kingdom-culture-action"),
+    ("kingdom_economy_action", "kingdom-economy-action"),
+    ("kingdom_loyalty_action", "kingdom-loyalty-action"),
+    ("kingdom_stability_action", "kingdom-stability-action"),
+    ("kingdom_agriculture_action", "kingdom-agriculture-action"),
+    ("kingdom_arts_action", "kingdom-arts-action"),
+    ("kingdom_boating_action", "kingdom-boating-action"),
+    ("kingdom_defense_action", "kingdom-defense-action"),
+    ("kingdom_engineering_action", "kingdom-engineering-action"),
+    ("kingdom_exploration_action", "kingdom-exploration-action"),
+    ("kingdom_folklore_action", "kingdom-folklore-action"),
+    ("kingdom_industry_action", "kingdom-industry-action"),
+    ("kingdom_intrigue_action", "kingdom-intrigue-action"),
+    ("kingdom_magic_action", "kingdom-magic-action"),
+    ("kingdom_politics_action", "kingdom-politics-action"),
+    ("kingdom_scholarship_action", "kingdom-scholarship-action"),
+    ("kingdom_statecraft_action", "kingdom-statecraft-action"),
+    ("kingdom_trade_action", "kingdom-trade-action"),
+    ("kingdom_warfare_action", "kingdom-warfare-action"),
+    ("kingdom_wilderness_action", "kingdom-wilderness-action"),
+    ("army_scouting_action", "army-scouting-action"),
+    ("army_maneuver_action", "army-maneuver-action"),
+    ("army_morale_action", "army-morale-action"),
+    ("army_ranged_action", "army-ranged-action"),
+]
+
+_DEFAULTS_CACHE: dict[str, Any] | None = None
+
+
+def _load_defaults() -> dict[str, Any]:
+    global _DEFAULTS_CACHE
+    if _DEFAULTS_CACHE is None:
+        _DEFAULTS_CACHE = json.loads(DEFAULTS_PATH.read_text(encoding="utf-8"))
+    return _DEFAULTS_CACHE
+
+
+def jdump(val: Any) -> str:
+    """Compact JSON stringification matching Roll20 Beacon's nested array encoding."""
+    return json.dumps(val, ensure_ascii=False, separators=(",", ":"))
 
 
 def entries_to_plain_paragraphs(entries: Any) -> str:
@@ -126,11 +165,22 @@ def entries_to_plain_paragraphs(entries: Any) -> str:
     return "\n\n".join(line for line in lines if line.strip())
 
 
-def extract_spell_damage_and_save(sp: dict[str, Any], plain_desc: str) -> tuple[str, str, str, str]:
+def parse_dice_expr(dice_str: str) -> tuple[int, str, int]:
+    """Parse '2d6+1' or '1d8' into (dice_count, 'd6', flat_bonus)."""
+    s = (dice_str or "").strip().replace(" ", "")
+    m = re.match(r"^(\d+)d(\d+)([+-]\d+)?$", s, re.I)
+    if not m:
+        return 1, "d4", 0
+    cnt = int(m.group(1))
+    faces = f"d{int(m.group(2))}"
+    bonus = int(m.group(3)) if m.group(3) else 0
+    return cnt, faces, bonus
+
+
+def extract_spell_damage_and_save(plain_desc: str) -> tuple[str, str, str, str]:
     """
-    Inspect spell entries to detect if a spell is a Ranged/Melee Spell Attack or Saving Throw
-    and extract primary damage dice + damage type for Roll20 spell/attack cards.
-    Returns (attack_kind, save_ability, dmg_dice, dmg_type).
+    Inspect spell plain text to detect Ranged/Melee Spell Attack or Saving Throw
+    and primary damage dice + damage type for Roll20 2024 Spell/Attack/Damage integrants.
     """
     low = plain_desc.lower()
     attack_kind = ""
@@ -162,20 +212,73 @@ def extract_spell_damage_and_save(sp: dict[str, Any], plain_desc: str) -> tuple[
     return attack_kind, save_ability, dmg_dice, dmg_type
 
 
-def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) -> dict[str, Any]:
-    char = payload.get("character", {})
-    sh = payload.get("computed", {})
+def normalize_casting_time(raw_time: str) -> str:
+    low = (raw_time or "1 Action").strip().lower()
+    if "bonus" in low:
+        return "Bonus Action"
+    if "reaction" in low:
+        return "Reaction"
+    if "action" in low and not any(u in low for u in ("minute", "hour")):
+        return "Action"
+    return (raw_time or "Action").strip()
 
-    char_old_id = gen_r20_id("-OY")
-    char_name = char.get("name") or "Nuevo Aventurero"
-    lvl = int(sh.get("level") or char.get("level") or 1)
-    pb = int(sh.get("profBonus") or 2)
+
+def _dedup_ci(seq: list[Any]) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    for x in seq:
+        s = str(x or "").strip()
+        if s and s.lower() not in seen:
+            seen.add(s.lower())
+            out.append(s)
+    return out
+
+
+def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) -> dict[str, Any]:
+    defaults = _load_defaults()
+    char = payload.get("character") or {}
+    sh = payload.get("computed") or {}
+    now_ms = int(time.time() * 1000)
+
+    used_r20_ids: set[str] = set()
+    used_int_ids: set[str] = set()
+    used_short_ids: set[str] = set()
+
+    def gen_r20_push_id(prefix: str = "-P0") -> str:
+        rem = 20 - len(prefix)
+        while True:
+            cid = prefix + "".join(secrets.choice(R20_ALNUM) for _ in range(rem))
+            if cid not in used_r20_ids:
+                used_r20_ids.add(cid)
+                return cid
+
+    def gen_int_id(length: int = 21) -> str:
+        while True:
+            cid = "".join(secrets.choice(R20_NANO) for _ in range(length))
+            if not cid.startswith("-") and cid not in used_int_ids:
+                used_int_ids.add(cid)
+                return cid
+
+    def gen_short_id(length: int = 9) -> str:
+        while True:
+            sid = "".join(secrets.choice(R20_NANO) for _ in range(length))
+            if not sid.startswith("-") and sid not in used_short_ids:
+                used_short_ids.add(sid)
+                return sid
+
+    char_id = gen_r20_push_id("-P4")
+    iter_id = gen_int_id(21)
+    update_id = gen_int_id(21)
+
+    char_name = (char.get("name") or "Nuevo Aventurero").strip()
+    lvl = max(1, min(20, int(sh.get("level") or char.get("level") or 1)))
+    pb = int(sh.get("profBonus") or (2 + (lvl - 1) // 4))
     hd = int(sh.get("hd") or 8)
     max_hp = int(sh.get("maxHp") or 10)
     ac_val = int(sh.get("ac") or 10)
     speed_val = int(sh.get("speed") or 30)
     init_val = int(sh.get("initiative") or 0)
-    passive_wis = int(sh.get("passivePerception") or 10)
+    xp_val = int(char.get("xp") or 0)
 
     species_obj = sh.get("species") or {}
     cls_obj = sh.get("cls") or {}
@@ -184,456 +287,454 @@ def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) ->
 
     cls_name = cls_obj.get("name") or "Fighter"
     sub_name = sub_obj.get("name") or ""
-    class_display = f"{sub_name} {cls_name} {lvl}".strip() if sub_name else f"{cls_name} {lvl}"
-
     species_name = species_obj.get("name") or "Human"
     lineage_str = char.get("speciesLineage") or char.get("speciesAncestry") or ""
+    species_display = f"{species_name} ({lineage_str})" if lineage_str else species_name
+
     size_code = char.get("speciesSize") or "M"
     size_full = "Small" if size_code == "S" else "Medium"
     creature_types = species_obj.get("creatureTypes") or ["Humanoid"]
     creature_type_str = str(creature_types[0]).capitalize()
 
-    attribs: list[dict[str, Any]] = []
-    attr_index_by_name: dict[str, int] = {}
-    used_attr_ids: set[str] = {char_old_id}
-
-    def unique_r20_id(prefix: str = "-OZ") -> str:
-        cand = gen_r20_id(prefix)
-        while cand in used_attr_ids:
-            cand = gen_r20_id(prefix)
-        used_attr_ids.add(cand)
-        return cand
-
-    def add_attr(name: str, current: Any, max_val: Any = "", explicit_id: str | None = None) -> str:
-        if name in attr_index_by_name:
-            idx = attr_index_by_name[name]
-            attribs[idx]["current"] = current
-            attribs[idx]["max"] = max_val
-            return attribs[idx]["id"]
-        aid = explicit_id or unique_r20_id()
-        used_attr_ids.add(aid)
-        attr_index_by_name[name] = len(attribs)
-        attribs.append({
-            "name": name,
-            "current": current,
-            "max": max_val,
-            "id": aid,
-        })
-        return aid
-
-    # --- 1. Core Sheet Version & Configuration Flags ---
-    add_attr("filter_traits_by", "")
-    add_attr("hitdieroll", str(hd))
-    add_attr("showleveler", 0)
-    add_attr("invalidXP", 0)
-    add_attr("version", 4.21)
-    add_attr("appliedUpdates", APPLIED_UPDATES_V421)
-    add_attr("sheet_version", 1)
-    add_attr("mancer_confirm_flag", "")
-    add_attr("mancer_cancel", "on")
-    add_attr("l1mancer_status", "completed")
-    add_attr("options-class-selection", "0")
-    add_attr("tab", "core")
-    add_attr("dtype", "full")
-    add_attr("rtype", "@{advantagetoggle}")
-    add_attr("advantagetoggle", "{{query=1}} {{normal=1}} {{r2=[[0d20")
-    add_attr(
-        "queryadvantage",
-        "{{query=1}} ?{Advantage?|Normal Roll,&#123&#123normal=1&#125&#125 &#123&#123r2=[[0d20|Advantage,&#123&#123advantage=1&#125&#125 &#123&#123r2=[[@{d20}|Disadvantage,&#123&#123disadvantage=1&#125&#125 &#123&#123r2=[[@{d20}}",
-    )
-    add_attr("pbd_safe", "")
-    add_attr("global_damage_mod_roll", "")
-    add_attr("global_damage_mod_crit", "")
-    add_attr("global_damage_mod_type", "")
-    add_attr("global_damage_mod_flag", "0")
-    add_attr("global_skill_mod_flag", "0")
-    add_attr("global_skill_mod", "")
-    add_attr("armorwarningflag", "hide")
-    add_attr("customacwarningflag", "hide")
-
-    # --- 2. Identity, Class, Species, Background & Vitals ---
-    add_attr("class", cls_name)
-    add_attr("subclass", sub_name)
-    add_attr("class_display", class_display)
-    add_attr("level", lvl)
-    add_attr("base_level", str(lvl))
-    add_attr("experience", str(char.get("xp") or 0))
-    add_attr("race", species_name)
-    add_attr("subrace", lineage_str)
-    add_attr("race_display", f"{species_name} ({lineage_str})" if lineage_str else species_name)
-    add_attr("background", bg_obj.get("name") or "")
-    add_attr("alignment", ALIGNMENT_SHORT.get(char.get("alignment", ""), char.get("alignment", "")))
-    add_attr("size", size_full)
-    add_attr("creaturetype", creature_type_str)
-    add_attr("speed", str(speed_val))
-    add_attr("ac", str(ac_val))
-    add_attr("initiative_bonus", init_val)
-    add_attr("pb", str(pb))
-    add_attr("passive_wisdom", passive_wis)
-    add_attr("hit_dice", str(lvl), lvl)
-    add_attr("hitdietype", str(hd))
-    add_attr("cust_hitdietype", str(hd))
-    add_attr("hitdie_final", "@{hitdietype}")
-
-    hp_attr_id = add_attr("hp", str(max_hp), str(max_hp))
-
-    # Jack of All Trades (Bard Lv 2+)
-    is_jack = cls_name == "Bard" and lvl >= 2
-    jack_val = pb // 2 if is_jack else 0
-    add_attr("jack", jack_val if is_jack else "0")
-    add_attr("jack_bonus", f"+{jack_val}" if is_jack else "")
-    add_attr("jack_attr", f"+{jack_val}@{{pbd_safe}}" if is_jack else "")
-    if is_jack:
-        add_attr("jack_of_all_trades", "@{jack}")
-
-    # --- 3. Ability Scores & Saving Throws ---
-    breakdown = sh.get("breakdown") or {}
-    saves = sh.get("savingThrows") or {}
-
-    for short_k, full_name, npc_short in ABILITY_MAP:
-        bd = breakdown.get(short_k) or {"total": 10, "mod": 0}
-        score_val = int(bd.get("total", 10))
-        mod_val = int(bd.get("mod", 0))
-        sv = saves.get(short_k) or {"proficient": False, "total": mod_val}
-        sv_prof = bool(sv.get("proficient"))
-        sv_total = int(sv.get("total", mod_val))
-
-        add_attr(f"{full_name}_base", str(score_val))
-        add_attr(f"{full_name}_flag", 0)
-        add_attr(full_name, score_val)
-        add_attr(f"{full_name}_mod", mod_val)
-        add_attr(f"npc_{npc_short}_negative", 1 if mod_val < 0 else 0)
-        add_attr(f"{full_name}_save_bonus", sv_total)
-        add_attr(f"{full_name}_save_prof", "(@{pb})" if sv_prof else "0")
-        add_attr(
-            f"{full_name}_save_roll",
-            f"@{{wtype}}&{{template:simple}} {{{{rname=^{{{full_name}-save-u}}}}}} {{{{mod=@{{{full_name}_save_bonus}}}}}} {{{{r1=[[@{{d20}}+@{{{full_name}_save_bonus}}@{{pbd_safe}}]]}}}} @{{advantagetoggle}}+@{{{full_name}_save_bonus}}@{{pbd_safe}}]]}}}} {{{{global=@{{global_save_mod}}}}}} @{{charname_output}}",
-        )
-
-    for extra_sv in ("honor", "sanity"):
-        add_attr(f"{extra_sv}_save_bonus", 0)
-        add_attr(
-            f"{extra_sv}_save_roll",
-            f"@{{wtype}}&{{template:simple}} {{{{rname=^{{{extra_sv}-save-u}}}}}} {{{{mod=@{{{extra_sv}_save_bonus}}}}}} {{{{r1=[[@{{d20}}+@{{{extra_sv}_save_bonus}}@{{pbd_safe}}]]}}}} @{{advantagetoggle}}+@{{{extra_sv}_save_bonus}}@{{pbd_safe}}]]}}}} {{{{global=@{{global_save_mod}}}}}} @{{charname_output}}",
-        )
-    add_attr("death_save_bonus", 0)
-    add_attr(
-        "death_save_roll",
-        "@{wtype}&{template:simple} {{rname=^{death-save-u}}} {{mod=@{death_save_bonus}}} {{r1=[[@{d20}+@{death_save_bonus}@{pbd_safe}]]}} @{advantagetoggle}+@{death_save_bonus}@{pbd_safe}]]}} {{global=@{global_save_mod}}} @{charname_output}",
-    )
-
-    # --- 4. All 18 Skills ---
-    skills_computed = sh.get("skills") or {}
-    for sk_key, r20_sk, ab_full in SKILL_MAP:
-        sk_data = skills_computed.get(sk_key) or {}
-        sk_total = int(sk_data.get("total", 0))
-        is_prof = bool(sk_data.get("proficient"))
-        is_exp = bool(sk_data.get("expertise"))
-
-        ab_short = ab_full[:3]
-        if ab_full == "strength":
-            ab_short = "str"
-        elif ab_full == "dexterity":
-            ab_short = "dex"
-        elif ab_full == "constitution":
-            ab_short = "con"
-        elif ab_full == "intelligence":
-            ab_short = "int"
-        elif ab_full == "wisdom":
-            ab_short = "wis"
-        elif ab_full == "charisma":
-            ab_short = "cha"
-        ab_mod_val = int((breakdown.get(ab_short) or {}).get("mod", 0))
-        prof_part = sk_total - ab_mod_val
-
-        add_attr(f"{r20_sk}_bonus", sk_total)
-        add_attr(f"{r20_sk}_type", "2" if is_exp else "1")
-        add_attr(f"{r20_sk}_prof", f"(@{{pb}}*@{{{r20_sk}_type}})" if is_prof else "0")
-
-        roll_parts = []
-        if prof_part != 0:
-            sign_p = f"+{prof_part}" if prof_part > 0 else f"{prof_part}"
-            roll_parts.append(f"{sign_p}[Proficiency]")
-        if ab_mod_val != 0:
-            sign_a = f"+{ab_mod_val}" if ab_mod_val > 0 else f"{ab_mod_val}"
-            roll_parts.append(f"{sign_a}[{ab_full}]")
-        mod_expr = "".join(roll_parts)
-
-        add_attr(
-            f"{r20_sk}_roll",
-            f"@{{wtype}}&{{template:simple}} {{{{rname=^{{{r20_sk}-u}}}}}} {{{{mod=@{{{r20_sk}_bonus}}}}}} {{{{r1=[[@{{d20}}{mod_expr}@{{pbd_safe}}]]}}}} @{{advantagetoggle}}{mod_expr}@{{pbd_safe}}]]}}}} {{{{global=@{{global_skill_mod}}}}}} @{{charname_output}}",
-        )
-
-    # --- 5. Languages, Tools & Proficiencies (Strictly Deduplicated) ---
-    def _dedup_ci(seq: list[Any]) -> list[str]:
-        out: list[str] = []
-        seen: set[str] = set()
-        for x in seq:
-            s = str(x or "").strip()
-            if s and s.lower() not in seen:
-                seen.add(s.lower())
-                out.append(s)
-        return out
-
-    langs = _dedup_ci(char.get("languages") or ["Common"]) or ["Common"]
-    tools_list = _dedup_ci(sh.get("grantedTools") or [])
-    armor_profs = _dedup_ci(cls_obj.get("armorProficiencies") or [])
-    weapon_profs = _dedup_ci(cls_obj.get("weaponProficiencies") or [])
-
-    add_attr("other_languages", ", ".join(langs))
-    add_attr("other_armor", ", ".join(armor_profs))
-    add_attr("other_weapon", ", ".join(weapon_profs))
-    add_attr("other_tool", ", ".join(tools_list))
-
-    for lang in langs:
-        rid = gen_r20_id()
-        add_attr(f"repeating_proficiencies_{rid}_prof_type", "LANGUAGE")
-        add_attr(f"repeating_proficiencies_{rid}_name", lang)
-        add_attr(f"repeating_proficiencies_{rid}_options-flag", "0")
-
-    for arm in armor_profs:
-        rid = gen_r20_id()
-        add_attr(f"repeating_proficiencies_{rid}_prof_type", "ARMOR")
-        add_attr(f"repeating_proficiencies_{rid}_name", arm)
-        add_attr(f"repeating_proficiencies_{rid}_options-flag", "0")
-
-    for wp in weapon_profs:
-        rid = gen_r20_id()
-        add_attr(f"repeating_proficiencies_{rid}_prof_type", "WEAPON")
-        add_attr(f"repeating_proficiencies_{rid}_name", wp)
-        add_attr(f"repeating_proficiencies_{rid}_options-flag", "0")
-
-    for tl in tools_list:
-        rid = gen_r20_id()
-        dex_mod = int((breakdown.get("dex") or {}).get("mod", 0))
-        tl_bonus = dex_mod + pb
-        add_attr(f"repeating_tool_{rid}_options-flag", "0")
-        add_attr(f"repeating_tool_{rid}_toolname", tl)
-        add_attr(f"repeating_tool_{rid}_toolattr", "DEXTERITY")
-        add_attr(f"repeating_tool_{rid}_toolattr_base", "@{dexterity_mod}")
-        add_attr(f"repeating_tool_{rid}_toolbonus", tl_bonus)
-        add_attr(f"repeating_tool_{rid}_toolbonus_display", tl_bonus)
-        add_attr(
-            f"repeating_tool_{rid}_toolroll",
-            "@{wtype}&{template:simple} {{rname=@{toolname}}} {{mod=@{toolbonus}}} {{r1=[[@{d20}+@{toolbonus}[Mods]@{pbd_safe}]]}} @{advantagetoggle}+@{toolbonus}[Mods]@{pbd_safe}]]}} {{global=@{global_skill_mod}}} @{charname_output}",
-        )
-
-    # --- 6. Coins, Inventory & Weapon Attacks ---
     coins = char.get("coins") or {}
-    for ck in ("cp", "sp", "ep", "gp", "pp"):
-        add_attr(ck, str(coins.get(ck, 0)))
-    add_attr("weighttotal", float(sh.get("totalWeight") or 0))
-    add_attr("encumberance", " ")
+    pp_val = int(coins.get("pp") or 0)
+    gp_val = int(coins.get("gp") or 0)
+    ep_val = int(coins.get("ep") or 0)
+    sp_val = int(coins.get("sp") or 0)
+    cp_val = int(coins.get("cp") or 0)
 
-    attack_reporder: list[str] = []
-    masteries_lookup = compendium.get("weaponMasteries") or {}
-    active_masteries = [m.lower() for m in (sh.get("activeMasteries") or [])]
+    # --- 1. Clone Default System Integrants (71 core Beacon engine integrants) ---
+    integrants: dict[str, dict[str, Any]] = copy.deepcopy(defaults["systemIntegrants"])
+    for sys_k, sys_v in integrants.items():
+        used_int_ids.add(sys_k)
+        if sys_v.get("shortID"):
+            used_short_ids.add(str(sys_v["shortID"]))
 
-    has_dueling = any((af.get("feat") or {}).get("name") == "Dueling" for af in (sh.get("activeFeats") or []))
-    has_archery = any((af.get("feat") or {}).get("name") == "Archery" for af in (sh.get("activeFeats") or []))
-    has_pact_blade = any((ao.get("opt") or {}).get("id") == "pact of the blade|xphb" for ao in (sh.get("activeOptionalFeatures") or []))
+    def put_integrant(obj: dict[str, Any], explicit_id: str | None = None) -> str:
+        iid = explicit_id or obj.get("_id") or gen_int_id()
+        used_int_ids.add(iid)
+        sid = obj.get("shortID") or gen_short_id()
+        used_short_ids.add(sid)
+        base = {
+            "_enabled": True,
+            "_id": iid,
+            "builderDisplayName": "",
+            "childIDs": "[]",
+            "createdTime": now_ms,
+            "label": "",
+            "name": "",
+            "parentID": "",
+            "shortID": sid,
+            "source": "",
+        }
+        base.update(obj)
+        base["_id"] = iid
+        base["shortID"] = sid
+        integrants[iid] = base
+        return iid
 
-    raw_inv_list = sh.get("inventory") or []
-    merged_inv_map: dict[tuple[str, bool, bool], dict[str, Any]] = {}
-    inv_list: list[dict[str, Any]] = []
-    for raw_i in raw_inv_list:
-        it_obj = raw_i.get("item") or {}
-        if not it_obj:
-            continue
-        ikey = (
-            str(it_obj.get("id") or it_obj.get("name") or "").strip().lower(),
-            bool(raw_i.get("equipped")),
-            bool(raw_i.get("attuned")),
-        )
-        if ikey in merged_inv_map:
-            merged_inv_map[ikey]["qty"] = int(merged_inv_map[ikey].get("qty") or 1) + int(raw_i.get("qty") or 1)
-        else:
-            cloned_i = dict(raw_i)
-            cloned_i["qty"] = int(raw_i.get("qty") or 1)
-            merged_inv_map[ikey] = cloned_i
-            inv_list.append(cloned_i)
-
-    melee_equipped_cnt = sum(
-        1 for i in inv_list if i.get("equipped") and (i.get("item") or {}).get("isWeapon") and not (i.get("item") or {}).get("isRanged")
-    )
-
-    for inv in inv_list:
-        item = inv.get("item") or {}
-        if not item:
-            continue
-        inv_id = gen_r20_id()
-        qty = int(inv.get("qty") or 1)
-        equipped = bool(inv.get("equipped"))
-        item_desc = entries_to_plain_paragraphs(item.get("entries") or [])
-
-        # Append Weapon Mastery explanation if weapon has mastery
-        w_masteries = item.get("mastery") or []
-        if w_masteries and w_masteries[0] in masteries_lookup:
-            m_name = w_masteries[0]
-            m_desc = entries_to_plain_paragraphs(masteries_lookup[m_name].get("entries") or [])
-            item_desc = f"{item_desc}\n\nMastery ({m_name}): {m_desc}".strip()
-
-        add_attr(f"repeating_inventory_{inv_id}_itemname", item.get("name", "Item"))
-        add_attr(f"repeating_inventory_{inv_id}_itemcount", str(qty))
-        add_attr(f"repeating_inventory_{inv_id}_itemweight", str(item.get("weight") or 0))
-        add_attr(f"repeating_inventory_{inv_id}_itemcontent", item_desc)
-        add_attr(f"repeating_inventory_{inv_id}_equipped", "1" if equipped else "0")
-        add_attr(f"repeating_inventory_{inv_id}_inventorysubflag", "0")
-        add_attr(f"repeating_inventory_{inv_id}_useasresource", 0)
-
-        # Create linked Roll20 Attack Row if equipped weapon
-        if equipped and item.get("isWeapon"):
-            atk_id = gen_r20_id()
-            attack_reporder.append(atk_id)
-            add_attr(f"repeating_inventory_{inv_id}_hasattack", 1)
-            add_attr(f"repeating_inventory_{inv_id}_itemattackid", atk_id)
-
-            props = item.get("properties") or []
-            is_finesse = "Finesse" in props
-            is_ranged = bool(item.get("isRanged"))
-
-            str_mod = int((breakdown.get("str") or {}).get("mod", 0))
-            dex_mod = int((breakdown.get("dex") or {}).get("mod", 0))
-            cha_mod = int((breakdown.get("cha") or {}).get("mod", 0))
-
-            ab_short = "dex" if (is_ranged or (is_finesse and dex_mod > str_mod)) else "str"
-            if not is_ranged and has_pact_blade and cha_mod > int((breakdown.get(ab_short) or {}).get("mod", 0)):
-                ab_short = "cha"
-
-            ab_full_map = {"str": "strength", "dex": "dexterity", "cha": "charisma"}
-            ab_tag_map = {"str": "STR", "dex": "DEX", "cha": "CHA"}
-            ab_mod_val = int((breakdown.get(ab_short) or {}).get("mod", 0))
-            ab_attr_ref = f"@{{{ab_full_map[ab_short]}_mod}}"
-            ab_tag = ab_tag_map[ab_short]
-
-            magic_b = int(item.get("bonusWeapon") or 0)
-            to_hit = ab_mod_val + pb + magic_b + (2 if (is_ranged and has_archery) else 0)
-            dmg_mod_extra = magic_b + (2 if (has_dueling and not is_ranged and "Two-Handed" not in props and melee_equipped_cnt == 1) else 0)
-            total_dmg_bonus = ab_mod_val + dmg_mod_extra
-
-            dmg_dice = item.get("dmg1") or "1d4"
-            dmg_type = item.get("dmgType") or "Slashing"
-            rng_str = item.get("range") or "5 ft."
-
-            atk_desc_parts = []
-            if props:
-                atk_desc_parts.append(", ".join(props))
-            if w_masteries:
-                m_n = w_masteries[0]
-                is_unlocked = any(m_n.lower() == x or item.get("name", "").lower() == x for x in active_masteries)
-                if is_unlocked and m_n in masteries_lookup:
-                    m_d = entries_to_plain_paragraphs(masteries_lookup[m_n].get("entries") or [])
-                    atk_desc_parts.append(f"{m_n}: {m_d}")
-            atk_desc_txt = "\n\n".join(atk_desc_parts)
-
-            dmg_bonus_disp = f"+{total_dmg_bonus}" if total_dmg_bonus > 0 else (f"{total_dmg_bonus}" if total_dmg_bonus < 0 else "")
-            mod_part_dmg = f" + {dmg_mod_extra}[MOD]" if dmg_mod_extra else ""
-            magic_part_hit = f" + {magic_b}[MAGIC]" if magic_b else ""
-            arch_part_hit = " + 2[ARCHERY]" if (is_ranged and has_archery) else ""
-
-            add_attr(f"repeating_attack_{atk_id}_options-flag", "0")
-            add_attr(f"repeating_attack_{atk_id}_itemid", inv_id)
-            add_attr(f"repeating_attack_{atk_id}_atkname", item.get("name", "Weapon"))
-            add_attr(f"repeating_attack_{atk_id}_atkflag", "{{attack=1}}")
-            add_attr(f"repeating_attack_{atk_id}_atkattr_base", ab_attr_ref)
-            add_attr(f"repeating_attack_{atk_id}_atkprofflag", "(@{pb})")
-            add_attr(f"repeating_attack_{atk_id}_atkmagic", str(magic_b) if magic_b else "")
-            add_attr(f"repeating_attack_{atk_id}_atkrange", rng_str)
-            add_attr(f"repeating_attack_{atk_id}_atkbonus", f"+{to_hit}" if to_hit >= 0 else str(to_hit))
-            add_attr(f"repeating_attack_{atk_id}_dmgflag", "{{damage=1}} {{dmg1flag=1}}")
-            add_attr(f"repeating_attack_{atk_id}_dmgbase", dmg_dice)
-            add_attr(f"repeating_attack_{atk_id}_dmgattr", ab_attr_ref)
-            add_attr(f"repeating_attack_{atk_id}_dmgmod", str(dmg_mod_extra) if dmg_mod_extra else "")
-            add_attr(f"repeating_attack_{atk_id}_dmgtype", dmg_type)
-            add_attr(f"repeating_attack_{atk_id}_dmg2flag", 0)
-            add_attr(f"repeating_attack_{atk_id}_dmg2base", "")
-            add_attr(f"repeating_attack_{atk_id}_dmg2attr", "0")
-            add_attr(f"repeating_attack_{atk_id}_dmg2type", "")
-            add_attr(f"repeating_attack_{atk_id}_saveflag", "0")
-            add_attr(f"repeating_attack_{atk_id}_atk_desc", atk_desc_txt)
-            add_attr(f"repeating_attack_{atk_id}_atkdmgtype", f"{dmg_dice}{dmg_bonus_disp} {dmg_type} ")
-            add_attr(
-                f"repeating_attack_{atk_id}_rollbase_dmg",
-                f"@{{wtype}}&{{template:dmg}} {{{{rname=@{{atkname}}}}}} @{{atkflag}} {{{{range=@{{atkrange}}}}}} @{{dmgflag}} {{{{dmg1=[[{dmg_dice} + {ab_mod_val}[{ab_tag}]{mod_part_dmg}]]}}}} {{{{dmg1type={dmg_type}}}}} @{{dmg2flag}} {{{{dmg2=[[0]]}}}} {{{{dmg2type=}}}} @{{saveflag}} {{{{desc=@{{atk_desc}}}}}} @{{hldmg}} {{{{spelllevel=@{{spelllevel}}}}}} {{{{innate=@{{spell_innate}}}}}} {{{{globaldamage=[[0]]}}}} {{{{globaldamagetype=@{{global_damage_mod_type}}}}}} @{{charname_output}}",
-            )
-            add_attr(
-                f"repeating_attack_{atk_id}_rollbase_crit",
-                f"@{{wtype}}&{{template:dmg}} {{{{crit=1}}}} {{{{rname=@{{atkname}}}}}} @{{atkflag}} {{{{range=@{{atkrange}}}}}} @{{dmgflag}} {{{{dmg1=[[{dmg_dice} + {ab_mod_val}[{ab_tag}]{mod_part_dmg}]]}}}} {{{{dmg1type={dmg_type}}}}} @{{dmg2flag}} {{{{dmg2=[[0]]}}}} {{{{dmg2type=}}}} {{{{crit1=[[{dmg_dice}]]}}}} {{{{crit2=[[0]]}}}} @{{saveflag}} {{{{desc=@{{atk_desc}}}}}} @{{hldmg}} {{{{spelllevel=@{{spelllevel}}}}}} {{{{innate=@{{spell_innate}}}}}} {{{{globaldamage=[[0]]}}}} {{{{globaldamagecrit=[[0]]}}}} {{{{globaldamagetype=@{{global_damage_mod_type}}}}}} @{{charname_output}}",
-            )
-            add_attr(
-                f"repeating_attack_{atk_id}_rollbase",
-                f"@{{wtype}}&{{template:atkdmg}} {{{{mod=@{{atkbonus}}}}}} {{{{rname=@{{atkname}}}}}} {{{{r1=[[@{{d20}}cs>@{{atkcritrange}} + {ab_mod_val}[{ab_tag}] + {pb}[PROF]{magic_part_hit}{arch_part_hit}]]}}}} @{{rtype}}cs>@{{atkcritrange}} + {ab_mod_val}[{ab_tag}] + {pb}[PROF]{magic_part_hit}{arch_part_hit}]]}}}} @{{atkflag}} {{{{range=@{{atkrange}}}}}} @{{dmgflag}} {{{{dmg1=[[{dmg_dice} + {ab_mod_val}[{ab_tag}]{mod_part_dmg}]]}}}} {{{{dmg1type={dmg_type}}}}} @{{dmg2flag}} {{{{dmg2=[[0]]}}}} {{{{dmg2type=}}}} {{{{crit1=[[{dmg_dice}[CRIT]]]}}}} {{{{crit2=[[0[CRIT]]]}}}} @{{saveflag}} {{{{desc=@{{atk_desc}}}}}} @{{hldmg}} {{{{spelllevel=@{{spelllevel}}}}}} {{{{innate=@{{spell_innate}}}}}} {{{{globalattack=@{{global_attack_mod}}}}}} {{{{globaldamage=[[0]]}}}} {{{{globaldamagecrit=[[0]]}}}} {{{{globaldamagetype=@{{global_damage_mod_type}}}}}} ammo=@{{ammo}} @{{charname_output}}",
-            )
-
-    # --- 7. Traits, Species Features, Feats, Invocations & Class Features (Strictly Deduplicated) ---
-    traits_reporder: list[str] = []
-    traits_by_norm_name: dict[str, str] = {}  # norm_name -> row_id
-
-    def add_trait(name: str, desc: str, source: str = "Class", source_type: str = "") -> None:
-        clean_name = name.strip()
-        if not clean_name:
+    def append_child(parent_id: str, child_id: str) -> None:
+        p_obj = integrants.get(parent_id)
+        if not p_obj:
             return
-        clean_desc = desc.strip() or clean_name
-        norm_key = clean_name.lower()
+        cur = json.loads(p_obj.get("childIDs") or "[]")
+        if child_id not in cur:
+            cur.append(child_id)
+            p_obj["childIDs"] = jdump(cur)
 
-        if norm_key in traits_by_norm_name:
-            existing_tid = traits_by_norm_name[norm_key]
-            desc_attr_name = f"repeating_traits_{existing_tid}_description"
-            prev_desc = str(attribs[attr_index_by_name[desc_attr_name]]["current"])
-            # Skip if identical or already contained; append only if genuinely distinct tier text
-            if clean_desc == prev_desc or clean_desc in prev_desc:
-                return
-            if prev_desc in clean_desc:
-                attribs[attr_index_by_name[desc_attr_name]]["current"] = clean_desc
-                return
-            attribs[attr_index_by_name[desc_attr_name]]["current"] = f"{prev_desc}\n\n{clean_desc}"
+    # Update system Currency integrants directly (zero duplicate currency integrants)
+    currency_values = {
+        "platinum": pp_val,
+        "gold": gp_val,
+        "electrum": ep_val,
+        "silver": sp_val,
+        "copper": cp_val,
+    }
+    for cur_key, cur_amt in currency_values.items():
+        if cur_key in integrants:
+            integrants[cur_key]["value"] = cur_amt
+
+    # Update system Darkvision Sense integrant directly (zero duplicate Sense integrants)
+    darkvision_ft = int(species_obj.get("darkvision") or 0)
+    if "01b4bc8e-5fe9-4f37-9a4d-206868327275" in integrants:
+        integrants["01b4bc8e-5fe9-4f37-9a4d-206868327275"]["valueFormula"] = {"flatValue": darkvision_ft}
+
+    # --- 2. Species, Speed & Class / Class Level Integrants ---
+    put_integrant({
+        "builderIteration": iter_id,
+        "description": entries_to_plain_paragraphs(species_obj.get("entries") or []),
+        "name": species_display,
+        "preventSubspecies": False,
+        "source": "Custom",
+        "type": "Species",
+    })
+
+    species_traits_order: list[str] = []
+    feats_order: list[str] = []
+    class_features_order: list[str] = []
+    other_features_order: list[str] = []
+    effect_order: list[str] = []
+    resource_order: list[str] = []
+    equipment_order: list[str] = []
+    possessions_order: list[str] = []
+    attack_order: list[str] = []
+
+    # Species Speed Feature + Walk Speed child integrant
+    speed_feat_id = put_integrant({
+        "customSourceText": "",
+        "description": f"{speed_val} feet",
+        "name": "Speed",
+        "source": "Species",
+        "type": "Features",
+    })
+    species_traits_order.append(speed_feat_id)
+    walk_speed_id = put_integrant({
+        "calculation": "Set Base",
+        "label": "Walk Speed",
+        "name": "Walk Speed",
+        "parentID": speed_feat_id,
+        "speed": "Walk",
+        "type": "Speed",
+        "valueFormula": {
+            "ability": {"ability": "Strength", "add": False},
+            "classLevel": {"add": False, "className": cls_name},
+            "flatValue": speed_val,
+            "level": {"add": False},
+            "proficiency": {"add": False},
+            "round": "Down",
+        },
+    })
+    append_child(speed_feat_id, walk_speed_id)
+
+    # Class & Subclass Integrants
+    class_id = gen_int_id(24)
+    put_integrant({
+        "builderIteration": iter_id,
+        "compendiumPageID": class_id,
+        "name": cls_name,
+        "recordName": cls_name,
+        "source": "Custom",
+        "type": "Class",
+    }, explicit_id=class_id)
+
+    subclass_id = ""
+    if sub_name:
+        subclass_id = put_integrant({
+            "builderIteration": iter_id,
+            "classID": class_id,
+            "name": sub_name,
+            "parentID": class_id,
+            "recordName": sub_name,
+            "source": "Class",
+            "sourceID": class_id,
+            "type": "Subclass",
+        })
+
+    # Class Level 1..lvl Integrants + Hit Dice & Hit Points
+    breakdown = sh.get("breakdown") or {}
+    con_mod = int((breakdown.get("con") or {}).get("mod") or 0)
+    avg_hp_step = (hd // 2) + 1
+    class_level_ids: list[str] = []
+
+    for lv in range(1, lvl + 1):
+        cl_id = put_integrant({
+            "builderIteration": iter_id,
+            "classID": class_id,
+            "level": lv,
+            "name": cls_name,
+            "parentID": class_id,
+            "recordName": f"{cls_name} Level {lv}",
+            "source": "Class",
+            "sourceID": class_id,
+            "subClassID": subclass_id if lv >= 3 else "",
+            "totalLevel": 1,
+            "type": "Class Level",
+        })
+        class_level_ids.append(cl_id)
+        append_child(class_id, cl_id)
+
+        hd_id = put_integrant({
+            "ability": "Constitution",
+            "builderIteration": iter_id,
+            "classID": class_id,
+            "compendiumPageID": class_id,
+            "dieCount": 1,
+            "dieSize": hd,
+            "name": f"{cls_name} Hit Dice (Level {lv})",
+            "parentID": cl_id,
+            "recordName": f"{cls_name} Hit Dice (Level {lv})",
+            "recovery": "Long",
+            "source": "Class",
+            "sourceID": class_id,
+            "type": "Hit Dice",
+        })
+        append_child(cl_id, hd_id)
+
+        hp_flat = hd if lv == 1 else avg_hp_step
+        hp_lbl = f"Hit Points - Fixed - Level 1" if lv == 1 else f"Hit Points - Average - Level {lv}"
+        hp_id = put_integrant({
+            "builderIteration": iter_id,
+            "calculation": "Modify",
+            "compendiumPageID": "",
+            "hitpointType": "Maximum",
+            "isFixed": lv == 1,
+            "isTemp": False,
+            "label": hp_lbl,
+            "name": hp_lbl,
+            "parentID": cl_id,
+            "source": "Class",
+            "sourceID": class_id,
+            "type": "Hit Points",
+            "valueFormula": {
+                "ability": {"add": True, "name": "Constitution"},
+                "flatValue": hp_flat,
+            },
+        })
+        append_child(cl_id, hp_id)
+
+    lvl1_id = class_level_ids[0]
+
+    # Exact Max HP alignment (handles Tough, Dwarf Toughness, Draconic Resilience, or Manual HP)
+    expected_hp = max(1, (hd + con_mod) + (lvl - 1) * (avg_hp_step + con_mod))
+    hp_delta = max_hp - expected_hp
+    if hp_delta != 0:
+        hp_mod_id = put_integrant({
+            "calculation": "Modify",
+            "compendiumPageID": "",
+            "hitpointType": "Maximum",
+            "isFixed": False,
+            "isTemp": False,
+            "label": "Bonus Hit Points",
+            "name": "Bonus Hit Points",
+            "parentID": lvl1_id,
+            "source": "Custom",
+            "type": "Hit Points",
+            "valueFormula": {"flatValue": hp_delta},
+        })
+        append_child(lvl1_id, hp_mod_id)
+
+    # --- 3. Ability Score Integrants (Base + Background/Feat/ASI Modifiers) ---
+    for short_k, _, cap_name in ABILITY_MAP:
+        bd = breakdown.get(short_k) or {"base": 10, "total": 10, "mod": 0}
+        base_score = int(bd.get("base") if bd.get("base") is not None else bd.get("total", 10))
+        total_score = int(bd.get("total", base_score))
+        ab_set_id = put_integrant({
+            "ability": cap_name,
+            "builderIteration": iter_id,
+            "calculation": "Set Base",
+            "label": "Ability Score Custom",
+            "name": f"Ability Score Custom - {short_k.upper()}",
+            "parentID": lvl1_id,
+            "source": "Class",
+            "sourceID": class_id,
+            "type": "Ability Score",
+            "valueFormula": {"flatValue": base_score},
+        })
+        append_child(lvl1_id, ab_set_id)
+
+        ab_diff = total_score - base_score
+        if ab_diff != 0:
+            put_integrant({
+                "ability": cap_name,
+                "calculation": "Modify",
+                "source": "Custom",
+                "type": "Ability Score",
+                "valueFormula": {"flatValue": ab_diff},
+            })
+
+    # Initiative extra modifier if different from DEX mod (e.g. Alert feat, Jack of All Trades, Subclass)
+    dex_mod = int((breakdown.get("dex") or {}).get("mod") or 0)
+    init_extra = init_val - dex_mod
+    if init_extra != 0:
+        put_integrant({
+            "bonusCategory": jdump(["Initiative"]),
+            "bonusDetails": "Modifier",
+            "bonusValue": init_extra,
+            "diceCount": 1,
+            "label": "Initiative Bonus",
+            "name": "Initiative Bonus",
+            "source": "Custom",
+            "totalRoll": False,
+            "type": "Roll Bonus",
+        })
+
+    # --- 4. Proficiencies & Languages (Strictly Deduplicated) ---
+    saves = sh.get("savingThrows") or {}
+    seen_profs: set[tuple[str, str]] = set()
+
+    def add_proficiency(
+        category: str,
+        prof_name: str,
+        prof_level: str = "Proficient",
+        source_str: str = "Class",
+        roll_ab: str = "Query Attribute",
+        attach_lvl1: bool = False,
+    ) -> None:
+        clean_p = prof_name.strip()
+        if not clean_p:
             return
+        pk = (category.lower(), clean_p.lower())
+        if pk in seen_profs:
+            return
+        seen_profs.add(pk)
+        pid = put_integrant({
+            "builderIteration": iter_id if attach_lvl1 else "",
+            "category": category,
+            "compendiumPageID": class_id if attach_lvl1 else "",
+            "increaseIfAlreadyAt": False,
+            "name": f"{cls_name} {clean_p} {category} Proficiency" if attach_lvl1 else "Custom",
+            "notes": "",
+            "parentID": lvl1_id if attach_lvl1 else "",
+            "proficiency": clean_p,
+            "proficiencyLevel": prof_level,
+            "rollAbility": roll_ab,
+            "source": source_str,
+            "sourceID": class_id if attach_lvl1 else "",
+            "type": "Proficiency",
+        })
+        if attach_lvl1:
+            append_child(lvl1_id, pid)
 
-        tid = unique_r20_id()
-        traits_reporder.append(tid)
-        traits_by_norm_name[norm_key] = tid
-        add_attr(f"repeating_traits_{tid}_name", clean_name)
-        add_attr(f"repeating_traits_{tid}_source", source)
-        add_attr(f"repeating_traits_{tid}_source_type", source_type)
-        add_attr(f"repeating_traits_{tid}_description", clean_desc)
-        add_attr(f"repeating_traits_{tid}_options-flag", "0")
-        add_attr(f"repeating_traits_{tid}_display_flag", "on")
+    for short_k, _, cap_name in ABILITY_MAP:
+        sv = saves.get(short_k) or {}
+        if sv.get("proficient"):
+            add_proficiency("Saving Throw", cap_name, "Proficient", "Class", "Query Attribute", attach_lvl1=True)
 
-    # Species Traits (only synthesize Darkvision if species entries don't already define it)
+    skills_computed = sh.get("skills") or {}
+    for sk_key, _, sk_title, _ in SKILL_MAP:
+        sk_data = skills_computed.get(sk_key) or {}
+        if sk_data.get("expertise"):
+            add_proficiency("Skill", sk_title, "Expert", "Class", "Query Attribute", attach_lvl1=True)
+        elif sk_data.get("proficient"):
+            add_proficiency("Skill", sk_title, "Proficient", "Class", "Query Attribute", attach_lvl1=True)
+
+    armor_norm_map = {
+        "light": "Light",
+        "light armor": "Light",
+        "medium": "Medium",
+        "medium armor": "Medium",
+        "heavy": "Heavy",
+        "heavy armor": "Heavy",
+        "shield": "Shields",
+        "shields": "Shields",
+    }
+    for raw_arm in _dedup_ci(cls_obj.get("armorProficiencies") or []):
+        mapped_arm = armor_norm_map.get(raw_arm.lower(), raw_arm.capitalize())
+        add_proficiency("Armor", mapped_arm, "Proficient", "Class", "Query Attribute", attach_lvl1=True)
+
+    weapon_norm_map = {
+        "simple": "Simple",
+        "simple weapons": "Simple",
+        "martial": "Martial",
+        "martial weapons": "Martial",
+    }
+    for raw_wp in _dedup_ci(cls_obj.get("weaponProficiencies") or []):
+        mapped_wp = weapon_norm_map.get(raw_wp.lower(), raw_wp)
+        add_proficiency("Weapon", mapped_wp, "Proficient", "Class", "Query Attribute", attach_lvl1=True)
+
+    for tl in _dedup_ci(sh.get("grantedTools") or []):
+        add_proficiency("Tool", tl, "Proficient", "Custom", "Dexterity", attach_lvl1=False)
+
+    for lang in _dedup_ci(char.get("languages") or ["Common"]) or ["Common"]:
+        put_integrant({
+            "name": lang,
+            "source": "Custom",
+            "type": "Language",
+        })
+
+    # --- 5. Features: Species Traits, Background, Feats, Invocations & Class Features (Zero Duplicates) ---
+    seen_features_by_cat: dict[str, dict[str, str]] = {
+        "Species": {},
+        "Feat": {},
+        "Class": {},
+        "Background": {},
+    }
+
+    def add_feature_integrant(
+        name: str,
+        desc: str,
+        source_cat: str,
+        order_list: list[str],
+        parent_level: int = 0,
+    ) -> str:
+        clean_n = name.strip()
+        if not clean_n:
+            return ""
+        clean_d = desc.strip() or clean_n
+        cat_map = seen_features_by_cat.setdefault(source_cat, {})
+        norm_k = clean_n.lower()
+
+        if norm_k in cat_map:
+            ex_id = cat_map[norm_k]
+            prev_d = integrants[ex_id].get("description") or ""
+            if clean_d == prev_d or clean_d in prev_d:
+                return ex_id
+            if prev_d in clean_d:
+                integrants[ex_id]["description"] = clean_d
+                return ex_id
+            integrants[ex_id]["description"] = f"{prev_d}\n\n{clean_d}"
+            return ex_id
+
+        parent_cl = class_level_ids[parent_level - 1] if (source_cat == "Class" and 1 <= parent_level <= len(class_level_ids)) else ""
+        fid = put_integrant({
+            "builderIteration": iter_id if parent_cl else "",
+            "compendiumPageID": class_id if parent_cl else "",
+            "customSourceText": "",
+            "description": clean_d,
+            "name": clean_n,
+            "parentID": parent_cl,
+            "source": source_cat,
+            "sourceID": class_id if parent_cl else "",
+            "type": "Features",
+        })
+        if parent_cl:
+            append_child(parent_cl, fid)
+        cat_map[norm_k] = fid
+        order_list.append(fid)
+        return fid
+
+    # Species Traits (avoid duplicate Darkvision if already present in species entries)
     species_entries = species_obj.get("entries") or []
     has_explicit_darkvision_entry = any(
         isinstance(ent, dict) and "darkvision" in str(ent.get("name") or "").lower()
         for ent in species_entries
     )
-    if species_obj.get("darkvision") and not has_explicit_darkvision_entry:
-        add_trait(
+    if darkvision_ft > 0 and not has_explicit_darkvision_entry:
+        add_feature_integrant(
             "Darkvision",
-            f"You have Darkvision with a range of {species_obj['darkvision']} feet.",
-            "Race",
-            species_name,
+            f"You have Darkvision with a range of {darkvision_ft} feet.",
+            "Species",
+            species_traits_order,
         )
     for ent in species_entries:
         if isinstance(ent, dict) and ent.get("name"):
-            add_trait(ent["name"], entries_to_plain_paragraphs(ent.get("entries") or []), "Race", species_name)
+            if str(ent["name"]).strip().lower() == "speed":
+                continue
+            add_feature_integrant(
+                str(ent["name"]),
+                entries_to_plain_paragraphs(ent.get("entries") or []),
+                "Species",
+                species_traits_order,
+            )
 
-    # Background marker
+    # Background Feature
     if bg_obj.get("name"):
-        add_trait(
+        add_feature_integrant(
             f"Background: {bg_obj['name']}",
             entries_to_plain_paragraphs(bg_obj.get("entries") or []),
             "Background",
-            bg_obj["name"],
+            other_features_order,
         )
 
     # Active Feats & Fighting Styles
     for af in sh.get("activeFeats") or []:
         f_obj = af.get("feat") or {}
         if f_obj.get("name"):
-            add_trait(
-                f_obj["name"],
+            add_feature_integrant(
+                str(f_obj["name"]),
                 entries_to_plain_paragraphs(f_obj.get("entries") or []),
                 "Feat",
-                af.get("sourceLabel", "Feat"),
+                feats_order,
             )
 
     # Active Class Orders (Divine Order / Primal Order / Blessed Strikes / Elemental Fury)
@@ -643,20 +744,28 @@ def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) ->
         if val:
             opt_m = next((x for x in ord_def.get("options", []) if x.get("id") == val), None)
             if opt_m:
-                add_trait(f"{ord_def.get('title', '')}: {opt_m['name']}", opt_m.get("desc", ""), "Class", cls_name)
+                add_feature_integrant(
+                    f"{ord_def.get('title', '')}: {opt_m['name']}",
+                    opt_m.get("desc", ""),
+                    "Class",
+                    class_features_order,
+                    parent_level=int(ord_def.get("minLevel") or 1),
+                )
 
     # Active Optional Features (Warlock Invocations, Metamagic, Battle Master Maneuvers, Arcane Shots)
     for ao in sh.get("activeOptionalFeatures") or []:
         opt_obj = ao.get("opt") or {}
         if opt_obj.get("name"):
-            add_trait(
-                opt_obj["name"],
+            add_feature_integrant(
+                str(opt_obj["name"]),
                 entries_to_plain_paragraphs(opt_obj.get("entries") or []),
                 "Class",
-                ao.get("groupTitle", cls_name),
+                class_features_order,
+                parent_level=1,
             )
 
-    # Class & Subclass Features (Lv 1..Current, skipping empty/redundant placeholders)
+    # Class & Subclass Features (Lv 1..lvl, skipping empty placeholders, enriching Weapon Mastery)
+    masteries_lookup = compendium.get("weaponMasteries") or {}
     skip_r20_placeholders = {
         "ability score improvement",
         "epic boon",
@@ -667,6 +776,8 @@ def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) ->
         "arcane shot options",
         f"{cls_name.lower()} subclass",
     }
+    spellcasting_parent_feat_id = ""
+
     for cf in sh.get("unlockedFeatures") or []:
         cf_name = str(cf.get("name") or "").strip()
         if not cf_name or cf_name.lower() in skip_r20_placeholders:
@@ -691,57 +802,309 @@ def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) ->
                     chosen_lines.append(f"• {wm_n}")
             if chosen_lines:
                 cf_desc = f"{cf_desc}\n\nChosen Weapon Masteries:\n" + "\n".join(chosen_lines)
-        add_trait(
-            cf_name,
-            cf_desc,
-            "Class",
-            f"{cf.get('origin', cls_name)} (Lv. {cf.get('level', 1)})",
-        )
 
-    if traits_reporder:
-        add_attr("_reporder_repeating_traits", ",".join(traits_reporder))
+        cf_lvl = int(cf.get("level") or 1)
+        fid = add_feature_integrant(cf_name, cf_desc, "Class", class_features_order, parent_level=cf_lvl)
+        if cf_name.lower() in ("spellcasting", "pact magic") and not spellcasting_parent_feat_id:
+            spellcasting_parent_feat_id = fid
 
-    # --- 8. Spellcasting, Slots & Repeating Spells (with Roll20 Spellcards & Attacks) ---
-    sc = sh.get("spellcasting")
-    sp_ab_key = (sc or {}).get("ability") or "cha"
-    sp_ab_full_map = {
-        "str": "strength",
-        "dex": "dexterity",
-        "con": "constitution",
-        "int": "intelligence",
-        "wis": "wisdom",
-        "cha": "charisma",
+    # Class Resource Integrant (Magical Cunning, Second Wind, Rage, Bardic Inspiration, etc.)
+    cha_mod = int((breakdown.get("cha") or {}).get("mod") or 0)
+    int_mod = int((breakdown.get("int") or {}).get("mod") or 0)
+    class_res_map: dict[str, tuple[str, int]] = {
+        "Barbarian": ("Rage", 2 if lvl < 3 else (3 if lvl < 6 else (4 if lvl < 12 else (5 if lvl < 17 else 6)))),
+        "Bard": ("Bardic Inspiration", max(1, cha_mod)),
+        "Cleric": ("Channel Divinity", 2 if lvl < 6 else (3 if lvl < 18 else 4)),
+        "Druid": ("Wild Shape", 2 if lvl < 6 else (3 if lvl < 17 else 4)),
+        "Fighter": ("Second Wind", 2 if lvl < 4 else (3 if lvl < 10 else 4)),
+        "Monk": ("Focus Points", lvl if lvl >= 2 else 1),
+        "Paladin": ("Lay on Hands", lvl * 5),
+        "Ranger": ("Favored Enemy", 2 if lvl < 5 else (3 if lvl < 9 else (4 if lvl < 13 else (5 if lvl < 17 else 6)))),
+        "Sorcerer": ("Sorcery Points", lvl if lvl >= 2 else 1),
+        "Warlock": ("Magical Cunning", 1),
+        "Wizard": ("Arcane Recovery", 1),
+        "Artificer": ("Flash of Genius", max(1, int_mod) if lvl >= 7 else pb),
     }
-    sp_ab_full = sp_ab_full_map.get(sp_ab_key, "charisma")
-    sp_ab_attr = f"@{{{sp_ab_full}_mod}}+"
-    sp_save_dc = int((sc or {}).get("saveDc") or (8 + pb + int((breakdown.get(sp_ab_key) or {}).get("mod", 0))))
-    sp_atk_num = int(str((sc or {}).get("attackBonus") or "0").replace("+", ""))
+    if cls_name in class_res_map:
+        res_label, res_max = class_res_map[cls_name]
+        if res_max > 0:
+            res_id = put_integrant({
+                "builderIteration": iter_id,
+                "compendiumPageID": class_id,
+                "maxValueFormula": {"flatValue": res_max},
+                "name": res_label,
+                "parentID": lvl1_id,
+                "recordName": res_label,
+                "recoveryRate": {"Long Rest": {"type": "Full"}},
+                "source": "Class",
+                "sourceID": class_id,
+                "type": "Resource",
+                "value": res_max,
+            })
+            append_child(lvl1_id, res_id)
+            resource_order.append(res_id)
 
-    add_attr("caster_level", lvl if sc else 0)
-    add_attr("spellcasting_ability", sp_ab_attr)
-    add_attr("spell_attack_bonus", sp_atk_num)
-    add_attr("spell_save_dc", sp_save_dc)
-    add_attr("spell_attack_mod", 0)
+    # --- 6. Inventory, Armor AC, Unarmored/Special AC Effect & Weapon Attacks ---
+    active_masteries = [m.lower() for m in (sh.get("activeMasteries") or [])]
+    has_dueling = any((af.get("feat") or {}).get("name") == "Dueling" for af in (sh.get("activeFeats") or []))
+    has_pact_blade = any(
+        (ao.get("opt") or {}).get("id") == "pact of the blade|xphb"
+        for ao in (sh.get("activeOptionalFeatures") or [])
+    )
 
-    # Spell Slots 1..9 (supports both Standard Slots and Warlock Pact Magic Slots!)
-    slots_9 = [0] * 9
-    if sc:
-        if sc.get("pact"):
-            p_lvl = int(sc["pact"].get("level") or 1)
-            p_cnt = int(sc["pact"].get("slots") or 1)
-            if 1 <= p_lvl <= 9:
-                slots_9[p_lvl - 1] = p_cnt
-        elif sc.get("slots"):
-            for idx, cnt in enumerate(sc["slots"][:9]):
-                slots_9[idx] = int(cnt or 0)
+    # Merge identical inventory stacks to guarantee zero duplicate item entries
+    raw_inv_list = sh.get("inventory") or []
+    merged_inv_map: dict[tuple[str, bool, bool], dict[str, Any]] = {}
+    inv_list: list[dict[str, Any]] = []
+    for raw_i in raw_inv_list:
+        it_obj = raw_i.get("item") or {}
+        if not it_obj:
+            continue
+        ikey = (
+            str(it_obj.get("id") or it_obj.get("name") or "").strip().lower(),
+            bool(raw_i.get("equipped")),
+            bool(raw_i.get("attuned")),
+        )
+        if ikey in merged_inv_map:
+            merged_inv_map[ikey]["qty"] = int(merged_inv_map[ikey].get("qty") or 1) + int(raw_i.get("qty") or 1)
+        else:
+            cloned_i = dict(raw_i)
+            cloned_i["qty"] = int(raw_i.get("qty") or 1)
+            merged_inv_map[ikey] = cloned_i
+            inv_list.append(cloned_i)
 
-    for s_idx in range(9):
-        s_num = s_idx + 1
-        cnt = slots_9[s_idx]
-        add_attr(f"lvl{s_num}_slots_total", cnt)
-        add_attr(f"lvl{s_num}_slots_expended", str(cnt))
+    melee_equipped_cnt = sum(
+        1
+        for i in inv_list
+        if i.get("equipped") and (i.get("item") or {}).get("isWeapon") and not (i.get("item") or {}).get("isRanged")
+    )
 
-    # Gather all Spells (Class Cantrips + Class Prepared + Nested Granted Spells, strictly deduplicated by ID & Name!)
+    expected_r20_base_ac = 10 + dex_mod
+    expected_r20_shield_bonus = 0
+    has_equipped_body_armor = False
+
+    str_mod = int((breakdown.get("str") or {}).get("mod") or 0)
+
+    for inv in inv_list:
+        item = inv.get("item") or {}
+        if not item:
+            continue
+        item_name = str(item.get("name") or "Item").strip()
+        qty = max(1, int(inv.get("qty") or 1))
+        equipped = bool(inv.get("equipped"))
+        is_weapon = bool(item.get("isWeapon"))
+        is_armor = bool(item.get("isArmor"))
+        is_shield = bool(item.get("isShield"))
+        is_equippable = is_weapon or is_armor or is_shield or bool(item.get("reqAttune"))
+
+        item_desc = entries_to_plain_paragraphs(item.get("entries") or [])
+        w_masteries = item.get("mastery") or []
+        if w_masteries and w_masteries[0] in masteries_lookup:
+            m_name = w_masteries[0]
+            m_desc = entries_to_plain_paragraphs(masteries_lookup[m_name].get("entries") or [])
+            item_desc = f"{item_desc}\n\nMastery ({m_name}): {m_desc}".strip()
+
+        item_fields: dict[str, Any] = {
+            "cost": f"{item.get('valueCp', 0) // 100} GP" if item.get("valueCp") and item.get("valueCp") >= 100 else "",
+            "description": item_desc,
+            "equipData": {"equippable": True, "equipped": equipped} if is_equippable else {"equippable": False},
+            "name": item_name,
+            "quantity": qty,
+            "rarity": str(item.get("rarity") or "").capitalize() if item.get("rarity") not in (None, "none") else "",
+            "recordName": item_name,
+            "source": "Custom",
+            "tempShopData": {"compendiumUrl": "", "useCompendiumLink": False},
+            "type": "Item",
+            "weight": float(item.get("weight") or 0),
+        }
+
+        if is_armor and not is_shield:
+            arm_type_code = str(item.get("type") or "LA").upper()
+            if arm_type_code == "HA":
+                arm_cat = "Heavy"
+                arm_ab = "None"
+            elif arm_type_code == "MA":
+                arm_cat = "Medium"
+                arm_ab = "Dexterity"
+            else:
+                arm_cat = "Light"
+                arm_ab = "Dexterity"
+            armor_data: dict[str, Any] = {
+                "ability": arm_ab,
+                "category": arm_cat,
+                "type": item_name,
+            }
+            if arm_cat == "Medium":
+                armor_data["maxAbilityBonus"] = 2
+            item_fields["armorData"] = armor_data
+        elif is_shield:
+            item_fields["armorData"] = {
+                "category": "Shield",
+                "type": "Shield",
+            }
+        elif is_weapon:
+            props = list(item.get("properties") or [])
+            is_ranged = bool(item.get("isRanged"))
+            is_martial = str(item.get("weaponCategory") or "").lower() == "martial"
+            item_fields["properties"] = jdump(props)
+            item_fields["weaponData"] = {
+                "category": "Ranged" if is_ranged else "Melee",
+                "training": "Martial" if is_martial else "Simple",
+                "type": item_name,
+            }
+
+        item_id = put_integrant(item_fields)
+        if is_equippable:
+            equipment_order.append(item_id)
+        else:
+            possessions_order.append(item_id)
+
+        # Attach Armor / Shield AC child integrant
+        if is_armor and not is_shield:
+            base_arm_ac = int(item.get("ac") or 11) + int(item.get("bonusAc") or 0)
+            ac_child_id = put_integrant({
+                "calculation": "Set Base",
+                "cascades": {item_id: jdump(["Equip"])},
+                "defaultAbility": False,
+                "name": f"{item_name} AC",
+                "parentID": item_id,
+                "recordName": f"{item_name} AC",
+                "source": "Armor",
+                "sourceID": item_id,
+                "type": "Armor Class",
+                "valueFormula": {"flatValue": base_arm_ac},
+            })
+            append_child(item_id, ac_child_id)
+            if equipped and not has_equipped_body_armor:
+                has_equipped_body_armor = True
+                arm_cat = item_fields["armorData"]["category"]
+                if arm_cat == "Heavy":
+                    expected_r20_base_ac = base_arm_ac
+                elif arm_cat == "Medium":
+                    expected_r20_base_ac = base_arm_ac + min(2, dex_mod)
+                else:
+                    expected_r20_base_ac = base_arm_ac + dex_mod
+        elif is_shield:
+            sh_ac = int(item.get("ac") or 2) + int(item.get("bonusAc") or 0)
+            ac_child_id = put_integrant({
+                "calculation": "Modify",
+                "cascades": {item_id: jdump(["Equip"])},
+                "defaultAbility": False,
+                "name": f"{item_name} AC",
+                "parentID": item_id,
+                "recordName": f"{item_name} AC",
+                "source": "Armor",
+                "sourceID": item_id,
+                "type": "Armor Class",
+                "valueFormula": {"flatValue": sh_ac},
+            })
+            append_child(item_id, ac_child_id)
+            if equipped:
+                expected_r20_shield_bonus += sh_ac
+
+        # Attach Weapon Attack + Damage child integrants
+        if is_weapon:
+            props = list(item.get("properties") or [])
+            is_finesse = "Finesse" in props
+            is_ranged = bool(item.get("isRanged"))
+            ab_short = "dex" if (is_ranged or (is_finesse and dex_mod > str_mod)) else "str"
+            if not is_ranged and has_pact_blade and cha_mod > int((breakdown.get(ab_short) or {}).get("mod") or 0):
+                ab_short = "cha"
+            ab_cap_lookup = {"str": "Strength", "dex": "Dexterity", "cha": "Charisma"}
+            ab_cap = ab_cap_lookup[ab_short]
+
+            magic_b = int(item.get("bonusWeapon") or 0)
+            dueling_b = 2 if (has_dueling and not is_ranged and "Two-Handed" not in props and melee_equipped_cnt == 1) else 0
+            d_cnt, d_faces, d_flat = parse_dice_expr(item.get("dmg1") or "1d4")
+            total_flat_dmg = d_flat + magic_b + dueling_b
+            dmg_type = str(item.get("dmgType") or "Slashing").capitalize()
+            rng_str = str(item.get("range") or ("80/320 ft." if is_ranged else "5 ft."))
+
+            atk_desc = ""
+            if w_masteries:
+                m_n = w_masteries[0]
+                is_unlocked = any(m_n.lower() == x or item_name.lower() == x for x in active_masteries)
+                if is_unlocked and m_n in masteries_lookup:
+                    m_d = entries_to_plain_paragraphs(masteries_lookup[m_n].get("entries") or [])
+                    atk_desc = f"Mastery ({m_n}): {m_d}"
+
+            atk_payload: dict[str, Any] = {
+                "actionType": "Action",
+                "attack": {
+                    "abilityBonus": ab_cap,
+                    "type": "Ranged" if is_ranged else "Melee",
+                },
+                "cascades": {item_id: jdump(["Equip"])},
+                "description": atk_desc,
+                "name": item_name,
+                "parentID": item_id,
+                "range": rng_str,
+                "recordName": f"{item_name} Attack",
+                "source": "Item",
+                "sourceID": item_id,
+                "type": "Attack",
+            }
+            if magic_b:
+                atk_payload["attack"]["bonus"] = magic_b
+            atk_id = put_integrant(atk_payload)
+            append_child(item_id, atk_id)
+
+            dmg_payload: dict[str, Any] = {
+                "_diceCount": d_cnt,
+                "ability": "auto",
+                "cascades": {item_id: jdump(["Equip"])},
+                "critDiceSize": "",
+                "damageType": dmg_type,
+                "diceSize": d_faces,
+                "name": f"{item_name} Damage",
+                "overrideCrit": False,
+                "parentID": atk_id,
+                "recordName": f"{item_name} Damage",
+                "source": "Item",
+                "sourceID": item_id,
+                "type": "Damage",
+            }
+            if total_flat_dmg != 0:
+                dmg_payload["_bonus"] = total_flat_dmg
+            dmg_id = put_integrant(dmg_payload)
+            append_child(atk_id, dmg_id)
+
+    # Active AC Effect when character has unarmored/special AC (Infernal Bulwark, Armor of Shadows, Defense, etc.)
+    expected_total_r20_ac = expected_r20_base_ac + expected_r20_shield_bonus
+    ac_diff = ac_val - expected_total_r20_ac
+    if ac_diff != 0:
+        ac_label = str(sh.get("acFormulaName") or "Special AC Calculation").strip()
+        eff_id = put_integrant({
+            "_active": True,
+            "category": "[]",
+            "description": f"Adjusts Armor Class to match {ac_label} (Total AC {ac_val}).",
+            "diceValue": "",
+            "label": ac_label,
+            "name": ac_label,
+            "source": "Custom",
+            "type": "Effect",
+        })
+        effect_order.append(eff_id)
+        eff_ac_id = put_integrant({
+            "calculation": "Modify",
+            "defaultAbility": False,
+            "label": "Armor Class Modifier",
+            "name": "Armor Class Modifier",
+            "parentID": eff_id,
+            "type": "Armor Class",
+            "valueFormula": {
+                "ability": {"ability": "Strength", "add": False},
+                "classLevel": {"add": False, "className": cls_name},
+                "flatValue": ac_diff,
+                "level": {"add": False},
+                "proficiency": {"add": False},
+                "round": "Down",
+            },
+        })
+        append_child(eff_id, eff_ac_id)
+
+    # --- 7. Spellcasting, Spell Slots & Spells (Strictly Deduplicated) ---
+    sc = sh.get("spellcasting")
     sp_lookup = {s["id"]: s for s in (compendium.get("spells") or [])}
     spells_by_norm_name: dict[str, list[Any]] = {}
     seen_sp_ids: set[str] = set()
@@ -773,277 +1136,675 @@ def generate_roll20_json(payload: dict[str, Any], compendium: dict[str, Any]) ->
         (pair[0], pair[1]) for pair in spells_by_norm_name.values()
     ]
 
-    for sp, innate_label in spells_to_export:
-        sp_lvl = int(sp.get("level") or 0)
-        sec = "cantrip" if sp_lvl == 0 else str(sp_lvl)
-        sp_row_id = gen_r20_id()
+    spell_display_order: dict[str, list[str]] = {str(i): [] for i in range(10)}
+    current_by_level = {w: 0 for w in LEVEL_WORDS.values()}
+    current_pact_by_level = {w: 0 for w in LEVEL_WORDS.values()}
+    spellcastings_list: list[dict[str, Any]] = []
 
-        comp_str = sp.get("components") or ""
-        has_v = "V" in comp_str
-        has_s = "S" in comp_str
-        has_m = "M" in comp_str
-        mat_match = re.search(r"M\s*\(([^)]+)\)", comp_str)
-        mat_txt = mat_match.group(1) if mat_match else ""
+    ab_cap_by_short = {k: cap for k, _, cap in ABILITY_MAP}
+    sp_ab_key = (sc or {}).get("ability") or "cha"
+    sp_ab_cap = ab_cap_by_short.get(sp_ab_key, "Charisma")
 
-        plain_desc = entries_to_plain_paragraphs(sp.get("entries") or [])
-        hl_desc = entries_to_plain_paragraphs(sp.get("entriesHigherLevel") or [])
-        school_low = (sp.get("school") or "evocation").lower()
-        atk_kind, save_ab, sp_dmg_dice, sp_dmg_type = extract_spell_damage_and_save(sp, plain_desc)
+    has_agonizing = any(
+        "agonizing blast" in str((ao.get("opt") or {}).get("name") or "").lower()
+        for ao in (sh.get("activeOptionalFeatures") or [])
+    )
 
-        add_attr(f"repeating_spell-{sec}_{sp_row_id}_spellname", sp.get("name", "Spell"))
-        add_attr(f"repeating_spell-{sec}_{sp_row_id}_spellschool", school_low)
-        add_attr(f"repeating_spell-{sec}_{sp_row_id}_spelllevel", "cantrip" if sp_lvl == 0 else str(sp_lvl))
-        add_attr(f"repeating_spell-{sec}_{sp_row_id}_spellcastingtime", sp.get("time", "1 Action"))
-        add_attr(f"repeating_spell-{sec}_{sp_row_id}_spellrange", sp.get("range", "Self"))
-        add_attr(f"repeating_spell-{sec}_{sp_row_id}_spellcomp_v", "{{v=1}}" if has_v else "0")
-        add_attr(f"repeating_spell-{sec}_{sp_row_id}_spellcomp_s", "{{s=1}}" if has_s else "0")
-        add_attr(f"repeating_spell-{sec}_{sp_row_id}_spellcomp_m", "{{m=1}}" if has_m else "0")
-        add_attr(f"repeating_spell-{sec}_{sp_row_id}_spellcomp_materials", mat_txt)
-        add_attr(f"repeating_spell-{sec}_{sp_row_id}_spellconcentration", "{{concentration=1}}" if sp.get("concentration") else "")
-        add_attr(f"repeating_spell-{sec}_{sp_row_id}_spellritual", "{{ritual=1}}" if sp.get("ritual") else "")
-        add_attr(f"repeating_spell-{sec}_{sp_row_id}_spellduration", sp.get("duration", "Instantaneous"))
-        add_attr(f"repeating_spell-{sec}_{sp_row_id}_spelldescription", plain_desc)
-        add_attr(f"repeating_spell-{sec}_{sp_row_id}_spellathigherlevels", hl_desc)
-        add_attr(f"repeating_spell-{sec}_{sp_row_id}_spell_ability", "spell")
-        add_attr(f"repeating_spell-{sec}_{sp_row_id}_roll_output_dc", sp_save_dc)
-        add_attr(f"repeating_spell-{sec}_{sp_row_id}_innate", innate_label)
-        add_attr(f"repeating_spell-{sec}_{sp_row_id}_options-flag", "0")
-        add_attr(f"repeating_spell-{sec}_{sp_row_id}_details-flag", "0")
-        if sp_lvl > 0:
-            add_attr(f"repeating_spell-{sec}_{sp_row_id}_spellprepared", "1")
+    if sc or spells_to_export:
+        prog = str((sc or {}).get("progression") or ("pact" if cls_name == "Warlock" else "full")).lower()
+        caster_type = prog if prog in ("full", "half", "third", "pact") else "full"
+        sc_parent = spellcasting_parent_feat_id or lvl1_id
 
-        # If damaging/attack spell, also create a linked Roll20 Attack Row just like Roll20's sheetworker!
-        if sp_dmg_dice or atk_kind:
-            sp_atk_id = gen_r20_id()
-            attack_reporder.append(sp_atk_id)
-            add_attr(f"repeating_spell-{sec}_{sp_row_id}_spelloutput", "ATTACK")
-            add_attr(f"repeating_spell-{sec}_{sp_row_id}_spellattackid", sp_atk_id)
-            add_attr(f"repeating_spell-{sec}_{sp_row_id}_spellattack", atk_kind or "None")
-            add_attr(f"repeating_spell-{sec}_{sp_row_id}_spelldamage", sp_dmg_dice)
-            add_attr(f"repeating_spell-{sec}_{sp_row_id}_spelldamagetype", sp_dmg_type)
-            add_attr(f"repeating_spell-{sec}_{sp_row_id}_spellsave", save_ab)
-            add_attr(f"repeating_spell-{sec}_{sp_row_id}_includedesc", "on")
-            add_attr(
-                f"repeating_spell-{sec}_{sp_row_id}_rollcontent",
-                f"%{{{char_old_id}|repeating_attack_{sp_atk_id}_attack}}",
-            )
+        sc_int_id = put_integrant({
+            "ability": sp_ab_cap,
+            "builderIteration": iter_id,
+            "casterType": caster_type,
+            "compendiumPageID": class_id,
+            "name": cls_name,
+            "overviewDisplay": True,
+            "parentID": sc_parent,
+            "recordName": f"{cls_name} {sp_ab_cap} Spellcasting",
+            "source": "Class",
+            "sourceID": class_id,
+            "type": "Spellcasting",
+        })
+        append_child(sc_parent, sc_int_id)
+        spellcastings_list.append({
+            "id": sc_int_id,
+            "name": cls_name,
+            "checked": True,
+        })
 
-            is_atk_roll = bool(atk_kind)
-            is_save_roll = bool(save_ab) and not is_atk_roll
-            atk_bonus_disp = (f"+{sp_atk_num}" if sp_atk_num >= 0 else str(sp_atk_num)) if is_atk_roll else (f"DC{sp_save_dc}" if is_save_roll else "-")
-            full_sp_desc = f"{plain_desc}\n\nAt Higher Levels: {hl_desc}".strip() if hl_desc else plain_desc
+        if sc and sc.get("pact"):
+            p_lvl = max(1, min(9, int(sc["pact"].get("level") or 1)))
+            p_cnt = max(1, int(sc["pact"].get("slots") or 1))
+            current_pact_by_level[LEVEL_WORDS[p_lvl]] = p_cnt
 
-            add_attr(f"repeating_attack_{sp_atk_id}_options-flag", "0")
-            add_attr(f"repeating_attack_{sp_atk_id}_spellid", sp_row_id)
-            add_attr(f"repeating_attack_{sp_atk_id}_spelllevel", "cantrip" if sp_lvl == 0 else str(sp_lvl))
-            add_attr(f"repeating_attack_{sp_atk_id}_atkname", sp.get("name", "Spell"))
-            add_attr(f"repeating_attack_{sp_atk_id}_atkattr_base", "spell")
-            add_attr(f"repeating_attack_{sp_atk_id}_savedc", "(@{spell_save_dc})")
-            add_attr(f"repeating_attack_{sp_atk_id}_atkflag", "{{attack=1}}" if is_atk_roll else "0")
-            add_attr(f"repeating_attack_{sp_atk_id}_dmgflag", "{{damage=1}} {{dmg1flag=1}}" if sp_dmg_dice else "0")
-            add_attr(f"repeating_attack_{sp_atk_id}_dmgbase", sp_dmg_dice)
-            add_attr(f"repeating_attack_{sp_atk_id}_dmgattr", "0")
-            add_attr(f"repeating_attack_{sp_atk_id}_dmgtype", sp_dmg_type)
-            add_attr(f"repeating_attack_{sp_atk_id}_dmg2flag", 0)
-            add_attr(f"repeating_attack_{sp_atk_id}_dmg2base", "")
-            add_attr(f"repeating_attack_{sp_atk_id}_dmg2attr", "0")
-            add_attr(f"repeating_attack_{sp_atk_id}_dmg2type", "")
-            add_attr(f"repeating_attack_{sp_atk_id}_atkrange", sp.get("range", ""))
-            add_attr(
-                f"repeating_attack_{sp_atk_id}_saveflag",
-                "{{save=1}} {{saveattr=@{saveattr}}} {{savedesc=@{saveeffect}}} {{savedc=[[[[@{savedc}]][SAVE]]]}}" if is_save_roll else "0",
-            )
-            add_attr(f"repeating_attack_{sp_atk_id}_saveattr", save_ab)
-            add_attr(f"repeating_attack_{sp_atk_id}_saveeffect", "")
-            add_attr(f"repeating_attack_{sp_atk_id}_spell_innate", innate_label)
-            add_attr(f"repeating_attack_{sp_atk_id}_atk_desc", full_sp_desc)
-            add_attr(
-                f"repeating_attack_{sp_atk_id}_spelldesc_link",
-                f"%{{{char_old_id}|repeating_spell-{sec}_{sp_row_id}_output}}",
-            )
-            add_attr(f"repeating_attack_{sp_atk_id}_atkdmgtype", f"{sp_dmg_dice} {sp_dmg_type} ".strip() + " ")
-            add_attr(f"repeating_attack_{sp_atk_id}_atkbonus", atk_bonus_disp)
+            slot_id = put_integrant({
+                "_slotType": "pact",
+                "builderIteration": iter_id,
+                "calculation": "Set Base",
+                "compendiumPageID": class_id,
+                "name": f"{cls_name} Level {p_lvl} Spell Slot",
+                "parentID": sc_parent,
+                "recordName": f"{cls_name} Level {p_lvl} Spell Slot",
+                "source": "Class",
+                "sourceID": class_id,
+                "spellLevel": p_lvl,
+                "type": "Spell Slot",
+                "valueFormula": {"flatValue": p_cnt},
+            })
+            append_child(sc_parent, slot_id)
 
-            r1_expr = f"[[@{{d20}}cs>20 + {sp_atk_num}[SPELL]]]" if is_atk_roll else "[[0d20cs>20]]"
-            r2_part = f"@{{rtype}}cs>20 + {sp_atk_num}[SPELL]]]}}}}" if is_atk_roll else "{{r2=[[0d20cs>20]]}}"
-            dmg_expr = sp_dmg_dice or "0"
+            rest_disp_id = put_integrant({
+                "builderIteration": iter_id,
+                "compendiumPageID": class_id,
+                "description": "You regain all expended Pact Magic spell slots when you finish a Short or Long Rest.",
+                "name": "Pact Magic",
+                "parentID": sc_parent,
+                "recordName": "Pact Magic Rest Display",
+                "restType": jdump(["Long Rest", "Short Rest"]),
+                "source": "Class",
+                "sourceID": class_id,
+                "type": "Rest Display",
+            })
+            append_child(sc_parent, rest_disp_id)
+        elif sc and sc.get("slots"):
+            for s_idx, raw_cnt in enumerate(sc["slots"][:9]):
+                cnt = int(raw_cnt or 0)
+                s_lvl = s_idx + 1
+                if cnt > 0:
+                    current_by_level[LEVEL_WORDS[s_lvl]] = cnt
+                    slot_id = put_integrant({
+                        "builderIteration": iter_id,
+                        "calculation": "Set Base",
+                        "compendiumPageID": class_id,
+                        "name": f"{cls_name} Level {s_lvl} Spell Slots",
+                        "parentID": sc_parent,
+                        "recordName": f"{cls_name} Level {s_lvl} Spell Slots",
+                        "source": "Class",
+                        "sourceID": class_id,
+                        "spellLevel": s_lvl,
+                        "type": "Spell Slot",
+                        "valueFormula": {"flatValue": cnt},
+                    })
+                    append_child(sc_parent, slot_id)
 
-            add_attr(
-                f"repeating_attack_{sp_atk_id}_rollbase_dmg",
-                f"@{{wtype}}&{{template:dmg}} {{{{rname=@{{atkname}}}}}} @{{atkflag}} {{{{range=@{{atkrange}}}}}} @{{dmgflag}} {{{{dmg1=[[{dmg_expr}]]}}}} {{{{dmg1type={sp_dmg_type}}}}} @{{dmg2flag}} {{{{dmg2=[[0]]}}}} {{{{dmg2type=}}}} @{{saveflag}} {{{{desc=@{{atk_desc}}}}}} @{{hldmg}} {{{{spelllevel=@{{spelllevel}}}}}} {{{{innate=@{{spell_innate}}}}}} {{{{globaldamage=[[0]]}}}} {{{{globaldamagetype=@{{global_damage_mod_type}}}}}} {{{{spelldesc_link=[Show Spell Description](~repeating_attack_spelldesc_link)}}}} @{{charname_output}}",
-            )
-            add_attr(
-                f"repeating_attack_{sp_atk_id}_rollbase_crit",
-                f"@{{wtype}}&{{template:dmg}} {{{{crit=1}}}} {{{{rname=@{{atkname}}}}}} @{{atkflag}} {{{{range=@{{atkrange}}}}}} @{{dmgflag}} {{{{dmg1=[[{dmg_expr}]]}}}} {{{{dmg1type={sp_dmg_type}}}}} @{{dmg2flag}} {{{{dmg2=[[0]]}}}} {{{{dmg2type=}}}} {{{{crit1=[[{dmg_expr}]]}}}} {{{{crit2=[[0]]}}}} @{{saveflag}} {{{{desc=@{{atk_desc}}}}}} @{{hldmg}} {{{{spelllevel=@{{spelllevel}}}}}} {{{{innate=@{{spell_innate}}}}}} {{{{globaldamage=[[0]]}}}} {{{{globaldamagecrit=[[0]]}}}} {{{{globaldamagetype=@{{global_damage_mod_type}}}}}} {{{{spelldesc_link=[Show Spell Description](~repeating_attack_spelldesc_link)}}}} @{{charname_output}}",
-            )
-            add_attr(
-                f"repeating_attack_{sp_atk_id}_rollbase",
-                f"@{{wtype}}&{{template:atkdmg}} {{{{mod=@{{atkbonus}}}}}} {{{{rname=@{{atkname}}}}}} {{{{r1={r1_expr}}}}} {r2_part} @{{atkflag}} {{{{range=@{{atkrange}}}}}} @{{dmgflag}} {{{{dmg1=[[{dmg_expr}]]}}}} {{{{dmg1type={sp_dmg_type}}}}} @{{dmg2flag}} {{{{dmg2=[[0]]}}}} {{{{dmg2type=}}}} {{{{crit1=[[{dmg_expr}[CRIT]]]}}}} {{{{crit2=[[0[CRIT]]]}}}} @{{saveflag}} {{{{desc=@{{atk_desc}}}}}} @{{hldmg}} {{{{spelllevel=@{{spelllevel}}}}}} {{{{innate=@{{spell_innate}}}}}} {{{{globalattack=@{{global_attack_mod}}}}}} {{{{globaldamage=[[0]]}}}} {{{{globaldamagecrit=[[0]]}}}} {{{{globaldamagetype=@{{global_damage_mod_type}}}}}} ammo=@{{ammo}} {{{{spelldesc_link=[Show Spell Description](~repeating_attack_spelldesc_link)}}}} @{{charname_output}}",
-            )
-        else:
-            lvl_query = (
-                "0"
-                if sp_lvl == 0
-                else f"?{{Cast at what level? @{{spelllevel}}|{'|'.join(f'Level {n},{n}' for n in range(sp_lvl, 10))}}}"
-            )
-            add_attr(f"repeating_spell-{sec}_{sp_row_id}_spelloutput", "SPELLCARD")
-            add_attr(
-                f"repeating_spell-{sec}_{sp_row_id}_rollcontent",
-                f"@{{wtype}}&{{template:spell}} {{{{level=@{{spellschool}} {lvl_query}}}}} {{{{name=@{{spellname}}}}}} {{{{castingtime=@{{spellcastingtime}}}}}} {{{{range=@{{spellrange}}}}}} {{{{target=@{{spelltarget}}}}}} @{{spellcomp_v}} @{{spellcomp_s}} @{{spellcomp_m}} {{{{material=@{{spellcomp_materials}}}}}} {{{{duration=@{{spellduration}}}}}} {{{{description=@{{spelldescription}}}}}} {{{{athigherlevels=@{{spellathigherlevels}}}}}} @{{spellritual}} {{{{innate=@{{innate}}}}}} {{{{savedc=@{{spell_save_dc}}}}}} @{{spellconcentration}} @{{charname_output}}",
-            )
+        prep_max = int((sc or {}).get("preparedMax") or len([s for s, lbl in spells_to_export if int(s.get("level") or 0) > 0 and not lbl]))
+        if prep_max > 0:
+            prep_id = put_integrant({
+                "builderIteration": iter_id,
+                "calculation": "Modify",
+                "compendiumPageID": class_id,
+                "name": f"{cls_name} Spells Prepared",
+                "parentID": sc_parent,
+                "recordName": f"{cls_name} Spells Prepared",
+                "source": "Class",
+                "sourceID": class_id,
+                "type": "Prepared Spell Slot",
+                "valueFormula": {"flatValue": prep_max},
+            })
+            append_child(sc_parent, prep_id)
 
-    if attack_reporder:
-        add_attr("_reporder_repeating_attack", ",".join(attack_reporder))
+        for sp, innate_label in spells_to_export:
+            sp_lvl = max(0, min(9, int(sp.get("level") or 0)))
+            sp_name = str(sp.get("name") or "Spell").strip()
+            comp_str = sp.get("components") or ""
+            has_v = "V" in comp_str
+            has_s = "S" in comp_str
+            has_m = "M" in comp_str
+            mat_match = re.search(r"M\s*\(([^)]+)\)", comp_str)
+            mat_txt = mat_match.group(1) if mat_match else ""
 
-    # --- 9. Personality, Class Resources & Biographical Attributes ---
+            plain_desc = entries_to_plain_paragraphs(sp.get("entries") or [])
+            hl_desc = entries_to_plain_paragraphs(sp.get("entriesHigherLevel") or [])
+            full_sp_desc = f"{plain_desc}\n\nUsing a Higher-Level Spell Slot. {hl_desc}".strip() if hl_desc else plain_desc
+
+            atk_kind, save_ab, sp_dmg_dice, sp_dmg_type = extract_spell_damage_and_save(plain_desc)
+            cast_time = normalize_casting_time(sp.get("time") or "Action")
+            is_eb = sp_name.lower() == "eldritch blast"
+
+            comps_obj: dict[str, Any] = {
+                "material": has_m,
+                "somatic": has_s,
+                "verbal": has_v,
+            }
+            if mat_txt:
+                comps_obj["materialComponents"] = mat_txt
+
+            sp_fields: dict[str, Any] = {
+                "_prepared": True,
+                "alwaysPrepared": bool(innate_label),
+                "castingTime": cast_time,
+                "components": comps_obj,
+                "concentration": bool(sp.get("concentration")),
+                "description": full_sp_desc,
+                "duration": str(sp.get("duration") or "Instantaneous"),
+                "level": sp_lvl,
+                "name": f"{sp_name} ({innate_label})" if innate_label else sp_name,
+                "range": str(sp.get("range") or "Self"),
+                "recordName": sp_name,
+                "ritual": bool(sp.get("ritual")),
+                "school": str(sp.get("school") or "Evocation").capitalize(),
+                "source": "",
+                "sourceID": class_id,
+                "type": "Spell",
+            }
+            if sp_lvl == 0 and sp_dmg_dice and not is_eb:
+                sp_fields["cantripScale"] = "Dice"
+
+            sp_int_id = put_integrant(sp_fields)
+            spell_display_order[str(sp_lvl)].append(sp_int_id)
+
+            if atk_kind or save_ab or sp_dmg_dice:
+                is_atk_roll = bool(atk_kind)
+                sp_atk_fields: dict[str, Any] = {
+                    "actionType": cast_time if cast_time in ("Action", "Bonus Action", "Reaction") else "Action",
+                    "attack": {"type": "Spell Attack" if is_atk_roll else "Spell Save"},
+                    "name": sp_name,
+                    "parentID": sp_int_id,
+                    "range": str(sp.get("range") or "Self"),
+                    "recordName": f"{sp_name} Attack",
+                    "source": "",
+                    "type": "Attack",
+                }
+                if not is_atk_roll and save_ab:
+                    sp_atk_fields["save"] = {
+                        "onFail": f"The target takes {sp_dmg_dice} {sp_dmg_type} Damage." if sp_dmg_dice else "See spell description.",
+                        "onSucceed": "See spell description.",
+                        "saveAbility": save_ab,
+                    }
+                if is_eb:
+                    sp_atk_fields["repeat"] = 1
+
+                sp_atk_id = put_integrant(sp_atk_fields)
+                append_child(sp_int_id, sp_atk_id)
+
+                if sp_dmg_dice:
+                    d_cnt, d_faces, d_flat = parse_dice_expr(sp_dmg_dice)
+                    sp_dmg_payload: dict[str, Any] = {
+                        "_diceCount": d_cnt,
+                        "ability": sp_ab_cap if (sp_lvl == 0 and has_agonizing and is_atk_roll) else "none",
+                        "critDiceSize": "",
+                        "damageType": sp_dmg_type or "Force",
+                        "diceSize": d_faces,
+                        "name": f"{sp_name} Damage",
+                        "overrideCrit": False,
+                        "parentID": sp_atk_id,
+                        "recordName": f"{sp_name} Damage",
+                        "source": "",
+                        "type": "Damage",
+                    }
+                    if d_flat != 0:
+                        sp_dmg_payload["_bonus"] = d_flat
+                    sp_dmg_id = put_integrant(sp_dmg_payload)
+                    append_child(sp_atk_id, sp_dmg_id)
+
+                    if sp_lvl == 0:
+                        for cantrip_tier in (5, 11, 17):
+                            if is_eb:
+                                up_id = put_integrant({
+                                    "changeMode": "Add",
+                                    "level": cantrip_tier,
+                                    "mode": "Specific Character Level",
+                                    "name": f"{sp_name} Upcast {cantrip_tier}",
+                                    "parentID": sp_atk_id,
+                                    "recordName": f"{sp_name} Upcast {cantrip_tier}",
+                                    "startingLevel": 0,
+                                    "target": "$.repeat",
+                                    "type": "Upcasting",
+                                    "value": 1,
+                                })
+                                append_child(sp_atk_id, up_id)
+                            else:
+                                up_id = put_integrant({
+                                    "changeMode": "Add",
+                                    "level": cantrip_tier,
+                                    "mode": "Specific Character Level",
+                                    "name": f"{sp_name} Damage Upcast {cantrip_tier}",
+                                    "parentID": sp_dmg_id,
+                                    "recordName": f"{sp_name} Damage Upcast {cantrip_tier}",
+                                    "startingLevel": 0,
+                                    "target": "$._diceCount",
+                                    "type": "Upcasting",
+                                    "value": 1,
+                                })
+                                append_child(sp_dmg_id, up_id)
+
+    # --- 8. Biographical, Characteristics & Notes ---
     det = char.get("details") or {}
-    add_attr("personality_traits", det.get("personality") or "")
-    add_attr("ideals", det.get("ideals") or "")
-    add_attr("bonds", det.get("bonds") or "")
-    add_attr("flaws", det.get("flaws") or "")
-    add_attr("allies_and_organizations", det.get("allies") or "")
-    add_attr("treasure", det.get("treasure") or "")
-    add_attr("options-flag-personality", "0")
-    add_attr("options-flag-ideals", "0")
-    add_attr("options-flag-bonds", "0")
-    add_attr("options-flag-flaws", "0")
-    add_attr("hero_points", 0)
-    add_attr("mobile_navigation_toggle", "0")
-    add_attr("mobile_segment_switch", "features")
-    add_attr("drop_category", "")
-    add_attr("drop_name", "")
-    add_attr("drop_data", "")
-    add_attr("drop_content", "")
+    characteristics: dict[str, Any] = {"size": size_full}
+    if char.get("alignment"):
+        characteristics["alignment"] = str(char["alignment"])
+    for det_key in ("age", "height", "weight", "eyes", "skin", "hair", "faith"):
+        if det.get(det_key):
+            characteristics[det_key] = str(det[det_key])
 
-    # Class Resource (matches Roll20 sheet class_resource & bar2_link)
-    cha_mod = int((breakdown.get("cha") or {}).get("mod", 0))
-    wis_mod = int((breakdown.get("wis") or {}).get("mod", 0))
-    class_res_map: dict[str, tuple[str, int]] = {
-        "Barbarian": ("Rage", 2 if lvl < 3 else (3 if lvl < 6 else (4 if lvl < 12 else (5 if lvl < 17 else 6)))),
-        "Bard": ("Bardic Inspiration", max(1, cha_mod)),
-        "Cleric": ("Channel Divinity", 2 if lvl < 6 else (3 if lvl < 18 else 4)),
-        "Druid": ("Wild Shape", 2 if lvl < 6 else (3 if lvl < 17 else 4)),
-        "Fighter": ("Second Wind", 2 if lvl < 4 else (3 if lvl < 10 else 4)),
-        "Monk": ("Focus Points", lvl if lvl >= 2 else 0),
-        "Paladin": ("Lay on Hands", lvl * 5),
-        "Ranger": ("Favored Enemy", 2 if lvl < 5 else (3 if lvl < 9 else (4 if lvl < 13 else (5 if lvl < 17 else 6)))),
-        "Sorcerer": ("Sorcery Points", lvl if lvl >= 2 else 0),
-        "Warlock": ("Magical Cunning / Pact", 1 if lvl >= 2 else pb),
-        "Wizard": ("Arcane Recovery", 1),
-        "Artificer": ("Flash of Genius", max(1, int((breakdown.get("int") or {}).get("mod", 0))) if lvl >= 7 else pb),
+    about_items: dict[str, Any] = {}
+    about_char_order: list[str] = []
+    for trait_key, label_txt in (
+        ("personality", "Personality Traits"),
+        ("ideals", "Ideals"),
+        ("bonds", "Bonds"),
+        ("flaws", "Flaws"),
+        ("appearance", "Appearance"),
+    ):
+        val_txt = str(det.get(trait_key) or "").strip()
+        if val_txt:
+            aid = gen_int_id(16)
+            about_items[aid] = {"name": label_txt, "description": val_txt}
+            about_char_order.append(aid)
+
+    notes_dict: dict[str, Any] = {}
+    allies_order: list[str] = []
+    if str(det.get("allies") or "").strip():
+        nid = gen_int_id(16)
+        notes_dict[nid] = {
+            "arrayPosition": 0,
+            "category": "Allies",
+            "description": str(det["allies"]).strip(),
+            "name": "Allies & Organizations",
+            "ui": {"descriptionExpanded": True},
+        }
+        allies_order.append(nid)
+
+    # --- 9. Assemble Full `store` Object (Exact 26 Sections of dnd2024byroll20) ---
+    store_obj: dict[str, Any] = {
+        "about": {
+            "aboutTabApperancesDisplayOrder": "[]",
+            "aboutTabCharacteristicsDisplayOrder": jdump(about_char_order),
+            "characteristics": characteristics,
+            "aboutItems": about_items,
+        },
+        "actions": {
+            "actionDisplayOrder": "[]",
+            "bonusActionDisplayOrder": "[]",
+            "freeActionDisplayOrder": "[]",
+            "reactionDisplayOrder": "[]",
+        },
+        "attacks": {
+            "attackDisplayOrder": jdump(attack_order),
+        },
+        "background": {
+            "aboutTabBackgroundDisplayOrder": "[]",
+        },
+        "bastion": {
+            "bastionDefenders": "",
+            "bastionDescription": "",
+            "bastionLevel": 1,
+            "characterLink": "",
+        },
+        "campaignSettings": {
+            "lastDefaultsApplied": 0,
+        },
+        "character": {
+            "createdWithBuilder": True,
+            "creatureType": creature_type_str,
+            "pronouns": "",
+        },
+        "classLevel": {
+            "currentExp": xp_val,
+        },
+        "currencies": {
+            "initialized": True,
+        },
+        "effects": {
+            "effectDisplayOrder": jdump(effect_order),
+        },
+        "features": {
+            "classFeatureDisplayOrder": jdump(class_features_order),
+            "featsDisplayOrder": jdump(feats_order),
+            "otherDisplayOrder": jdump(other_features_order),
+            "speciesTraitsDisplayOrder": jdump(species_traits_order),
+        },
+        "hitpoints": {
+            "currentHP": max_hp,
+            "deathSaves": {"failures": 0, "open": False, "successes": 0},
+            "tempHP": 0,
+        },
+        "inspiration": {
+            "isInspired": False,
+        },
+        "integrants": {
+            "integrants": integrants,
+        },
+        "inventory": {
+            "equipmentDisplayOrder": jdump(equipment_order),
+            "incrementalQuantityEditing": True,
+            "otherPossessionsDisplayOrder": jdump(possessions_order),
+        },
+        "notes": {
+            "emptyCategories": "[]",
+            "notes": notes_dict,
+            "order": {
+                "Allies": jdump(allies_order),
+                "Enemies": "[]",
+                "Organizations": "[]",
+                "Titles": "[]",
+            },
+        },
+        "npc": {
+            "acNotes": "",
+            "challengeRating": "",
+            "customXP": "",
+            "gear": "",
+            "habitat": "",
+            "legendaryActionCompendiumNum": 0,
+            "legendaryActionSummary": "",
+            "mythicActionSummary": "",
+            "rollHP": "",
+            "treasure": "",
+        },
+        "resources": {
+            "resourceDisplayOrder": jdump(resource_order),
+        },
+        "rest": {
+            "longRestModalData": {
+                "dawnResources": True,
+                "recoverExhaustion": False,
+                "resetHpMax": False,
+                "spellManagement": False,
+            },
+            "shortRestModalData": {
+                "autoApplyHealing": True,
+                "dawnResources": False,
+                "resetHpMax": False,
+            },
+            "usedHitDiceData": {},
+        },
+        "settings": {
+            "addDexTiebreaker": True,
+            "encumbranceType": "Normal",
+            "hideCombatHints": False,
+            "ignoreCoinWeight": False,
+            "isCampaignSettingsSheet": False,
+            "layoutState": "Compact",
+            "newRules": True,
+            "rollDamageAutomatic": True,
+            "rolls": {
+                "advancedMode": "Normal",
+                "mode": "Ask",
+                "privacy": "public",
+            },
+            "showAllCrits": True,
+            "showPreparedSpells": True,
+            "useConditionTokenSync": False,
+        },
+        "sheetToSheet": {
+            "lastSheetToSheetAcknowledged": 0,
+            "stagedLogs": {},
+        },
+        "spellSlots": {
+            "currentByLevel": current_by_level,
+            "currentPactByLevel": current_pact_by_level,
+            "useSpellSlotOnCast": False,
+        },
+        "spells": {
+            "displayOrder": {k: jdump(v) for k, v in spell_display_order.items()},
+            "generalSpellSettings": {
+                "defaultToFullscreen": False,
+                "showPreparedBar": True,
+                "showPreparedSpellsOnly": False,
+                "spellcastings": f"$__${jdump(spellcastings_list)}",
+                "useSlotAlwaysPrepared": False,
+                "useSlotDefault": False,
+            },
+        },
+        "weaponMasteries": {
+            "masteryDisplayOrder": "[]",
+        },
+        "proficiencies": {},
+        "npcEdit": {},
     }
-    res_name, res_max = class_res_map.get(cls_name, ("Heroic Inspiration", 1))
-    add_attr("class_resource_name", res_name)
-    class_res_id = add_attr("class_resource", str(res_max), str(res_max))
-    add_attr("other_resource_name", "Heroic Inspiration")
-    add_attr("other_resource", "1", "1")
 
-    # --- 10. Default Token & Token Action Abilities (Exact match to Selene Nox) ---
+    # --- 10. Assemble `builder` Object ---
+    builder_obj: dict[str, Any] = {
+        "abilities": {
+            "assignAllToggled": False,
+            "generationMethod": "Manual",
+            "hasVisited": True,
+            "isUsingTCERulesASI": False,
+            "rolledArray": "-1, -1, -1, -1, -1, -1",
+        },
+        "about": {"hasVisited": True},
+        "background": {"hasVisited": True},
+        "class": {"hasVisited": True},
+        "customBackground": copy.deepcopy(defaults["customBackground"]),
+        "customClass": copy.deepcopy(defaults["customClass"]),
+        "customSpecies": copy.deepcopy(defaults["customSpecies"]),
+        "customSubclass": copy.deepcopy(defaults["customSubclass"]),
+        "decisions": {"allDecisions": {}},
+        "equipment": {"hasVisited": True},
+        "feats": {"hasVisited": True},
+        "finalize": {
+            "builderIterations": {
+                iter_id: now_ms,
+            }
+        },
+        "hasCompletedOnce": True,
+        "isInProgress": False,
+        "skills": {"hasVisited": True},
+        "species": {"hasVisited": True},
+        "spells": {"hasVisited": True},
+        "lists": {"localLists": {}},
+    }
+
+    # --- 11. Assemble `attribs` Array (Exact Order & Schema of dnd2024byroll20, Zero Duplicates) ---
+    attribs: list[dict[str, Any]] = []
+    seen_attrib_names: set[str] = set()
+
+    def add_attr(name: str, current: Any, max_val: str = "") -> None:
+        if name in seen_attrib_names:
+            return
+        seen_attrib_names.add(name)
+        attribs.append({
+            "name": name,
+            "current": current,
+            "max": max_val,
+            "id": gen_r20_push_id("-P0"),
+        })
+
+    add_attr("l1mancer_status", " ")
+    add_attr("lvup_button_mode", " ")
+    add_attr("rtype", "@{advantagetoggle}")
+    add_attr("wtype", "@{whispertoggle}")
+    add_attr("dtype", "full")
+    add_attr("core_die", "1d20")
+    add_attr("pb_type", "level")
+    add_attr("init_tiebreaker", "@{dexterity}/100")
+    add_attr("charname_output", "{{charname=@{character_name}}}")
+    add_attr("level_calculations", "on")
+    add_attr("encumberance_setting", "on")
+    add_attr("simpleinventory", "complex")
+    add_attr("simpletraits", "complex")
+    add_attr("simpleproficencies", "complex")
+    add_attr("npc_name_flag", "{{name=@{npc_name}}}")
+    add_attr("ammotracking", "on")
+    add_attr("cd_bar1_v", "hp_max")
+    add_attr("cd_bar1_m", "hp_max")
+    add_attr("cd_bar2_l", "npc_ac")
+    add_attr("honor_toggle", "0")
+    add_attr("sanity_toggle", "0")
+    add_attr("updateId", update_id)
+    add_attr("builder", builder_obj)
+    add_attr("appState", "sheet")
+    add_attr("sheetVersion", 25)
+    add_attr("filter_traits_by", "")
+    add_attr("showleveler", 0)
+    add_attr("invalidXP", 0)
+    add_attr("mobile_navigation_toggle", "0")
+    add_attr("mobile_segment_switch", "abilities")
+    add_attr("hitdieroll", str((hd // 2) or 4))
+    add_attr("kingmaker_tab", "nav-tabs-kingmaker--settings")
+    for k_attr, k_act in KINGDOM_ACTIONS:
+        add_attr(k_attr, f"%{{{char_name}|{k_act}}}")
+    add_attr("sheet_version", 1)
+    add_attr("version", 4.21)
+    add_attr("appliedUpdates", APPLIED_UPDATES_V421)
+
+    for _, full_ab, _ in ABILITY_MAP:
+        add_attr(
+            f"{full_ab}_save_roll",
+            f"@{{wtype}}&{{template:simple}} {{{{rname=^{{{full_ab}-save-u}}}}}} {{{{mod=@{{{full_ab}_save_bonus}}}}}} {{{{r1=[[@{{d20}}+@{{{full_ab}_save_bonus}}@{{pbd_safe}}]]}}}} @{{advantagetoggle}}+@{{{full_ab}_save_bonus}}@{{pbd_safe}}]]}}}} {{{{global=@{{global_save_mod}}}}}} @{{charname_output}}",
+        )
+    for extra_sv in ("honor", "sanity"):
+        add_attr(
+            f"{extra_sv}_save_roll",
+            f"@{{wtype}}&{{template:simple}} {{{{rname=^{{{extra_sv}-save-u}}}}}} {{{{mod=@{{{extra_sv}_save_bonus}}}}}} {{{{r1=[[@{{d20}}+@{{{extra_sv}_save_bonus}}@{{pbd_safe}}]]}}}} @{{advantagetoggle}}+@{{{extra_sv}_save_bonus}}@{{pbd_safe}}]]}}}} {{{{global=@{{global_save_mod}}}}}} @{{charname_output}}",
+        )
+
+    for _, r20_sk, _, _ in SKILL_MAP:
+        add_attr(
+            f"{r20_sk}_roll",
+            f"@{{wtype}}&{{template:simple}} {{{{rname=^{{{r20_sk}-u}}}}}} {{{{mod=@{{{r20_sk}_bonus}}}}}} {{{{r1=[[@{{d20}}+@{{{r20_sk}_bonus}}[Mods]@{{pbd_safe}}]]}}}} @{{advantagetoggle}}+@{{{r20_sk}_bonus}}[Mods]@{{pbd_safe}}]]}}}} {{{{global=@{{global_skill_mod}}}}}} @{{charname_output}}",
+        )
+
+    add_attr("global_damage_mod_roll", "")
+    add_attr("global_damage_mod_crit", "")
+    add_attr("global_damage_mod_type", "")
+    add_attr(
+        "queryadvantage",
+        "{{query=1}} ?{Advantage?|Normal Roll,&#123&#123normal=1&#125&#125 &#123&#123r2=[[0d20|Advantage,&#123&#123advantage=1&#125&#125 &#123&#123r2=[[@{d20}|Disadvantage,&#123&#123disadvantage=1&#125&#125 &#123&#123r2=[[@{d20}}",
+    )
+    add_attr("stealth_bonus", 0)
+    add_attr("other_tool", "")
+    add_attr("other_languages", "")
+    add_attr("other_armor", "")
+    add_attr("other_weapon", "")
+    add_attr("other_other", "")
+    add_attr("mancer_confirm_flag", 1)
+    add_attr("store", store_obj)
+
+    # --- 12. Top-Level Metadata (`custom_meta1`, `blobDefaultToken`, `blobBio`, `blobGmNotes`) ---
+    custom_meta1_obj = {
+        "hp": {"current": max_hp, "max": max_hp, "temp": 0},
+        "ac": {"total": ac_val},
+        "currency": [
+            {"id": "platinum", "name": "Platinum", "value": pp_val},
+            {"id": "gold", "name": "Gold", "value": gp_val},
+            {"id": "electrum", "name": "Electrum", "value": ep_val},
+            {"id": "silver", "name": "Silver", "value": sp_val},
+            {"id": "copper", "name": "Copper", "value": cp_val},
+        ],
+    }
+
+    avatar_url = str(char.get("portraitUrl") or "")
+    if avatar_url and not avatar_url.startswith(("http://", "https://")):
+        avatar_url = ""
+
     default_token_obj = {
-        "imgsrc": "",
+        "imgsrc": avatar_url,
         "width": 70,
         "height": 70,
+        "layer": "objects",
+        "fadeOpacity": 0.3,
+        "aura1_radius": "",
+        "aura2_radius": "",
+        "aura1_square": False,
+        "aura2_square": False,
+        "aura1_options": "circle",
+        "aura2_options": "circle",
         "name": char_name,
-        "show_tooltip": False,
-        "controlledby": "all",
-        "represents": char_old_id,
+        "represents": char_id,
+        "showname": True,
+        "showplayers_name": False,
+        "playersedit_name": True,
+        "showplayers_aura1": False,
+        "showplayers_aura2": False,
+        "playersedit_aura1": True,
+        "playersedit_aura2": True,
+        "baseOpacity": "1",
+        "has_bright_light_vision": False,
+        "has_limit_field_of_vision": False,
+        "limit_field_of_vision_total": 0,
+        "limit_field_of_vision_center": 0,
+        "bright_light_vision_distance": None,
+        "has_low_light_vision": False,
+        "low_light_vision_distance": None,
+        "has_night_vision": bool(darkvision_ft > 0),
+        "night_vision_distance": darkvision_ft,
+        "night_vision_tint": "transparent",
+        "night_vision_effect": None,
+        "has_limit_field_of_night_vision": False,
+        "limit_field_of_night_vision_total": 0,
+        "limit_field_of_night_vision_center": 0,
+        "emits_bright_light": False,
+        "bright_light_distance": 0,
+        "has_directional_bright_light": False,
+        "directional_bright_light_total": 0,
+        "directional_bright_light_center": 0,
+        "emits_low_light": False,
+        "low_light_distance": 0,
+        "light_ui": 0,
+        "dim_light_opacity": "0.2",
+        "has_directional_dim_light": False,
+        "directional_dim_light_total": 0,
+        "directional_dim_light_center": 0,
+        "showGrid": False,
+        "renderAsScenery": False,
+        "interactions": {
+            "opacity": {"enabled": False, "payload": "0.5", "trigger": "enter"},
+            "chat": {"enabled": False, "payload": "", "trigger": "enter"},
+        },
+        "interactionManualReset": True,
+        "interactionTriggered": False,
+        "showplayers_bar1": False,
+        "playersedit_bar1": True,
+        "bar1_num_permission": "editors",
+        "bar_location": "above",
+        "compact_bar": "standard",
         "bar1_value": str(max_hp),
         "bar1_max": str(max_hp),
-        "bar1_link": hp_attr_id,
-        "bar2_value": str(res_max),
-        "bar2_max": str(res_max),
-        "bar2_link": class_res_id,
-        "showname": True,
-        "dim_light_opacity": "0.75",
+        "bar1_link": "hp",
+        "showplayers_bar2": False,
+        "playersedit_bar2": True,
+        "bar2_num_permission": "editors",
+        "bar2_value": "1",
+        "bar2_max": "1",
+        "showplayers_bar3": False,
+        "playersedit_bar3": True,
+        "bar3_num_permission": "editors",
+        "bar3_value": "",
+        "bar3_max": "",
+        "playersedit_bar4": False,
+        "bar4_value": "",
+        "bar4_max": "",
     }
 
-    abilities_macros = [
-        {
-            "name": "Attack 1",
-            "description": "",
-            "istokenaction": True,
-            "action": "%{selected|repeating_attack_$0_attack}",
-            "order": -1,
-        },
-        {
-            "name": "Attack 2",
-            "description": "",
-            "istokenaction": True,
-            "action": "%{selected|repeating_attack_$1_attack}",
-            "order": -1,
-        },
-        {
-            "name": "Attack 3",
-            "description": "",
-            "istokenaction": True,
-            "action": "%{selected|repeating_attack_$2_attack}",
-            "order": -1,
-        },
-        {
-            "name": "Tool 1",
-            "description": "",
-            "istokenaction": True,
-            "action": "%{selected|repeating_tool_$0_tool}",
-            "order": -1,
-        },
-        {
-            "name": "Whisper GM",
-            "description": "",
-            "istokenaction": True,
-            "action": "/w gm ?{Message to whisper the GM?}",
-            "order": -1,
-        },
-        {
-            "name": "Favorite Spells",
-            "description": "",
-            "istokenaction": True,
-            "action": "/w @{character_name} &{template:npcaction} {{rname=Favorite Spells}} {{description=Favorite Spells are the first spells in each level of your spellbook.\n\r[Cantrip](~selected|repeating_spell-cantrip_$0_spell)\n[1st Level](~selected|repeating_spell-1_$0_spell)\n\r[2nd Level](~selected|repeating_spell-2_$0_spell)\n\r[3rd Level](~selected|repeating_spell-3_$0_spell)\n\r[4th Level](~selected|repeating_spell-4_$0_spell)\n\r[5th Level](~selected|repeating_spell-5_$0_spell)}}",
-            "order": -1,
-        },
-        {
-            "name": "Dual Attack",
-            "description": "",
-            "istokenaction": False,
-            "action": "%{selected|repeating_attack_$0_attack}\n\r%{selected|repeating_attack_$0_attack}",
-            "order": -1,
-        },
-        {
-            "name": "Saves",
-            "description": "",
-            "istokenaction": True,
-            "action": "@{selected|wtype}&{template:simple} @{selected|rtype}?{Save|Strength, +@{selected|strength_save_bonus}@{selected|pbd_safe}]]&#125;&#125; {{rname=Strength Save&#125;&#125 {{mod=@{selected|strength_save_bonus}&#125;&#125; {{r1=[[@{selected|d20}+@{selected|strength_save_bonus}@{selected|pbd_safe}]]&#125;&#125; |Dexterity, +@{selected|dexterity_save_bonus}@{selected|pbd_safe}]]&#125;&#125; {{rname=Dexterity Save&#125;&#125 {{mod=@{selected|dexterity_save_bonus}&#125;&#125; {{r1=[[@{selected|d20}+@{selected|dexterity_save_bonus}@{selected|pbd_safe}]]&#125;&#125; |Constitution, +@{selected|constitution_save_bonus}@{selected|pbd_safe}]]&#125;&#125; {{rname=Constitution Save&#125;&#125 {{mod=@{selected|constitution_save_bonus}&#125;&#125; {{r1=[[@{selected|d20}+@{selected|constitution_save_bonus}@{selected|pbd_safe}]]&#125;&#125; |Intelligence, +@{selected|intelligence_save_bonus}@{selected|pbd_safe}]]&#125;&#125; {{rname=Intelligence Save&#125;&#125 {{mod=@{selected|intelligence_save_bonus}&#125;&#125; {{r1=[[@{selected|d20}+@{selected|intelligence_save_bonus}@{selected|pbd_safe}]]&#125;&#125; |Wisdom, +@{selected|wisdom_save_bonus}@{selected|pbd_safe}]]&#125;&#125; {{rname=Wisdom Save&#125;&#125 {{mod=@{selected|wisdom_save_bonus}&#125;&#125; {{r1=[[@{selected|d20}+@{selected|wisdom_save_bonus}@{selected|pbd_safe}]]&#125;&#125; |Charisma, +@{selected|charisma_save_bonus}@{selected|pbd_safe}]]&#125;&#125; {{rname=Charisma Save&#125;&#125 {{mod=@{selected|charisma_save_bonus}&#125;&#125; {{r1=[[@{selected|d20}+@{selected|charisma_save_bonus}@{selected|pbd_safe}]]&#125;&#125;}@{selected|global_save_mod}@{selected|charname_output}",
-            "order": -1,
-        },
-        {
-            "name": "Skill-Check",
-            "description": "",
-            "istokenaction": True,
-            "action": "@{selected|wtype}&{template:simple} @{selected|rtype}?{Ability|Acrobatics, +@{selected|acrobatics_bonus}@{selected|pbd_safe} ]]&#125;&#125; {{rname=Acrobatics&#125;&#125; {{mod=@{selected|acrobatics_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|acrobatics_bonus}@{selected|pbd_safe} ]]&#125;&#125; |Animal Handling, +@{selected|animal_handling_bonus}@{selected|pbd_safe} ]]&#125;&#125; {{rname=Animal Handling&#125;&#125; {{mod=@{selected|animal_handling_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|animal_handling_bonus}@{selected|pbd_safe} ]]&#125;&#125; |Arcana, +@{selected|arcana_bonus}@{selected|pbd_safe} ]]&#125;&#125; {{rname=Arcana&#125;&#125; {{mod=@{selected|arcana_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|arcana_bonus}@{selected|pbd_safe} ]]&#125;&#125; |Athletics, +@{selected|athletics_bonus}@{selected|pbd_safe} ]]&#125;&#125; {{rname=Athletics&#125;&#125; {{mod=@{selected|athletics_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|athletics_bonus}@{selected|pbd_safe} ]]&#125;&#125; |Deception, +@{selected|deception_bonus}@{selected|pbd_safe} ]]&#125;&#125; {{rname=Deception&#125;&#125; {{mod=@{selected|deception_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|deception_bonus}@{selected|pbd_safe} ]]&#125;&#125; |History, +@{selected|history_bonus}@{selected|pbd_safe} ]]&#125;&#125; {{rname=History&#125;&#125; {{mod=@{selected|history_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|history_bonus}@{selected|pbd_safe} ]]&#125;&#125; |Insight, +@{selected|insight_bonus}@{selected|pbd_safe} ]]&#125;&#125; {{rname=Insight&#125;&#125; {{mod=@{selected|insight_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|insight_bonus}@{selected|pbd_safe} ]]&#125;&#125; |Intimidation, +@{selected|intimidation_bonus}@{selected|pbd_safe} ]]&#125;&#125; {{rname=Intimidation&#125;&#125; {{mod=@{selected|intimidation_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|intimidation_bonus}@{selected|pbd_safe} ]]&#125;&#125; |Investigation, +@{selected|investigation_bonus}@{selected|pbd_safe} ]]&#125;&#125; {{rname=Investigation&#125;&#125; {{mod=@{selected|investigation_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|investigation_bonus}@{selected|pbd_safe} ]]&#125;&#125; |Medicine, +@{selected|medicine_bonus}@{selected|pbd_safe} ]]&#125;&#125; {{rname=Medicine&#125;&#125; {{mod=@{selected|medicine_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|medicine_bonus}@{selected|pbd_safe} ]]&#125;&#125; |Nature, +@{selected|nature_bonus}@{selected|pbd_safe} ]]&#125;&#125; {{rname=Nature&#125;&#125; {{mod=@{selected|nature_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|nature_bonus}@{selected|pbd_safe} ]]&#125;&#125; |Perception, +@{selected|perception_bonus}@{selected|pbd_safe} ]]&#125;&#125; {{rname=Perception&#125;&#125; {{mod=@{selected|perception_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|perception_bonus}@{selected|pbd_safe} ]]&#125;&#125; |Performance, +@{selected|performance_bonus}@{selected|pbd_safe} ]]&#125;&#125; {{rname=Performance&#125;&#125; {{mod=@{selected|performance_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|performance_bonus}@{selected|pbd_safe} ]]&#125;&#125; |Persuasion, +@{selected|persuasion_bonus}@{selected|pbd_safe} ]]&#125;&#125; {{rname=Persuasion&#125;&#125; {{mod=@{selected|persuasion_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|persuasion_bonus}@{selected|pbd_safe} ]]&#125;&#125; |Religion, +@{selected|religion_bonus}@{selected|pbd_safe} ]]&#125;&#125; {{rname=Religion&#125;&#125; {{mod=@{selected|religion_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|religion_bonus}@{selected|pbd_safe} ]]&#125;&#125; |Sleight of Hand, +@{selected|sleight_of_hand_bonus}@{selected|pbd_safe} ]]&#125;&#125; {{rname=Sleight of Hand&#125;&#125; {{mod=@{selected|sleight_of_hand_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|sleight_of_hand_bonus}@{selected|pbd_safe} ]]&#125;&#125; |Stealth, +@{selected|stealth_bonus}@{selected|pbd_safe} ]]&#125;&#125; {{rname=Stealth&#125;&#125; {{mod=@{selected|stealth_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|stealth_bonus}@{selected|pbd_safe} ]]&#125;&#125; |Survival, +@{selected|survival_bonus}@{selected|pbd_safe} ]]&#125;&#125; {{rname=Survival&#125;&#125; {{mod=@{selected|survival_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|survival_bonus}@{selected|pbd_safe} ]]&#125;&#125; |Strength, +@{selected|strength_mod}@{selected|jack_attr}[STR]]]&#125;&#125; {{rname=Strength&#125;&#125; {{mod=@{selected|strength_mod}@{selected|jack_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|strength_mod}@{selected|jack_attr}[STR]]]&#125;&#125; |Dexterity, +@{selected|dexterity_mod}@{selected|jack_attr}[DEX]]]&#125;&#125; {{rname=Dexterity&#125;&#125; {{mod=@{selected|dexterity_mod}@{selected|jack_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|dexterity_mod}@{selected|jack_attr}[DEX]]]&#125;&#125; |Constitution, +@{selected|constitution_mod}@{selected|jack_attr}[CON]]]&#125;&#125; {{rname=Constitution&#125;&#125; {{mod=@{selected|constitution_mod}@{selected|jack_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|constitution_mod}@{selected|jack_attr}[CON]]]&#125;&#125; |Intelligence, +@{selected|intelligence_mod}@{selected|jack_attr}[INT]]]&#125;&#125; {{rname=Intelligence&#125;&#125; {{mod=@{selected|intelligence_mod}@{selected|jack_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|intelligence_mod}@{selected|jack_attr}[INT]]]&#125;&#125; |Wisdom, +@{selected|wisdom_mod}@{selected|jack_attr}[WIS]]]&#125;&#125; {{rname=Wisdom&#125;&#125; {{mod=@{selected|wisdom_mod}@{selected|jack_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|wisdom_mod}@{selected|jack_attr}[WIS]]]&#125;&#125; |Charisma, +@{selected|charisma_mod}@{selected|jack_attr}[CHA]]]&#125;&#125; {{rname=Charisma&#125;&#125; {{mod=@{selected|charisma_mod}@{selected|jack_bonus}&#125;&#125; {{r1=[[ @{selected|d20} + @{selected|charisma_mod}@{selected|jack_attr}[CHA]]]&#125;&#125; } @{selected|global_skill_mod} @{selected|charname_output}",
-            "order": -1,
-        },
-        {
-            "name": "Initiative",
-            "description": "",
-            "istokenaction": True,
-            "action": "%{selected|npc_init}",
-            "order": -1,
-        },
-    ]
-
     return {
-        "schema_version": 3,
-        "type": "character",
+        "schema_version": 1,
         "character": {
-            "oldId": char_old_id,
-            "name": char_name,
-            "avatar": "",
-            "bio": det.get("backstory") or "",
-            "gmnotes": det.get("notes") or "",
-            "defaulttoken": json.dumps(default_token_obj, ensure_ascii=False, separators=(",", ":")),
-            "tags": "[]",
-            "controlledby": "all",
-            "inplayerjournals": "all",
+            "attributes": {
+                "name": char_name,
+                "bio": now_ms,
+                "gmnotes": now_ms,
+                "avatar": avatar_url,
+                "inplayerjournals": "all",
+                "controlledby": "all",
+                "defaulttoken": now_ms,
+                "tags": "[]",
+                "archived": False,
+                "attrorder": "",
+                "abilorder": "",
+                "mancerdata": "{}",
+                "expansion": None,
+                "expansioninitials": "",
+                "expansionid": None,
+                "charactersheetname": "dnd2024byroll20",
+                "hidden": False,
+                "statusmarkers": "",
+                "inParty": False,
+                "character_type": "sheet",
+                "custom_meta1": jdump(custom_meta1_obj),
+                "custom_meta2": "",
+                "custom_meta3": "",
+                "description": "",
+                "id": char_id,
+            },
             "attribs": attribs,
-            "abilities": abilities_macros,
+            "abilities": [],
+            "blobBio": str(det.get("backstory") or ""),
+            "blobGmNotes": str(det.get("notes") or ""),
+            "blobDefaultToken": jdump(default_token_obj),
         },
     }

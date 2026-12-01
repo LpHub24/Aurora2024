@@ -31,7 +31,7 @@ python app.py
 - **Triple sistema organizado de guardado y exportación (`characters/`)**:
   - `characters/saves/` — Personajes editables (`.aurora2024.json`).
   - `characters/pdfs/` — Hojas de personaje multipágina listas para mesa (`.pdf`).
-  - `characters/roll20/` — Archivos `.json` (`schema_version: 3`, hoja oficial D&D 5e v4.21) 100% compatibles para importar directamente en **Roll20**.
+  - `characters/roll20/` — Archivos `.json` (`schema_version: 1`, hoja oficial **D&D 2024 by Roll20** `dnd2024byroll20` / `sheetVersion: 25`) 100% compatibles para importar directamente en **Roll20**.
   - `characters/portraits/` — Retratos personalizados subidos por el usuario.
 - **Galería de imágenes integrada y autónoma (`images/`)**:
   - `images/portraits/` — 211 retratos de personajes incluidos directamente en el proyecto (sin depender de tener instalado Aurora Character Builder).
