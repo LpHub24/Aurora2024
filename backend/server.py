@@ -26,8 +26,10 @@ DATA_DIR = ROOT_DIR / "data"
 FRONTEND_DIR = ROOT_DIR / "frontend"
 COMPENDIUM_PATH = DATA_DIR / "compendium_2024.json"
 
-AURORA_DOCS_BASE = Path.home() / "Documents" / "5e Character Builder"
-AURORA_PORTRAITS_DIR = AURORA_DOCS_BASE / "portraits"
+IMAGES_ROOT = ROOT_DIR / "images"
+BUILTIN_PORTRAITS_DIR = IMAGES_ROOT / "portraits"
+COMPANIONS_IMAGES_DIR = IMAGES_ROOT / "companions"
+SYMBOLS_IMAGES_DIR = IMAGES_ROOT / "symbols"
 
 CHARACTERS_ROOT = ROOT_DIR / "characters"
 CHARACTERS_DIR = CHARACTERS_ROOT / "saves"
@@ -35,10 +37,21 @@ EXPORTS_DIR = CHARACTERS_ROOT / "pdfs"
 ROLL20_DIR = CHARACTERS_ROOT / "roll20"
 LOCAL_PORTRAITS_DIR = CHARACTERS_ROOT / "portraits"
 
+BUILTIN_PORTRAITS_DIR.mkdir(parents=True, exist_ok=True)
+COMPANIONS_IMAGES_DIR.mkdir(parents=True, exist_ok=True)
+SYMBOLS_IMAGES_DIR.mkdir(parents=True, exist_ok=True)
 CHARACTERS_DIR.mkdir(parents=True, exist_ok=True)
 EXPORTS_DIR.mkdir(parents=True, exist_ok=True)
 ROLL20_DIR.mkdir(parents=True, exist_ok=True)
 LOCAL_PORTRAITS_DIR.mkdir(parents=True, exist_ok=True)
+
+IMAGE_SOURCE_DIRS: dict[str, Path] = {
+    "custom": LOCAL_PORTRAITS_DIR,
+    "portraits": BUILTIN_PORTRAITS_DIR,
+    "aurora": BUILTIN_PORTRAITS_DIR,  # backwards-compatible alias for saved characters
+    "companions": COMPANIONS_IMAGES_DIR,
+    "symbols": SYMBOLS_IMAGES_DIR,
+}
 
 app = FastAPI(title="Aurora 2024 - D&D 5.5e Character Builder", version="1.0.0")
 
@@ -188,7 +201,8 @@ def api_health() -> dict[str, Any]:
         "charactersDir": str(CHARACTERS_DIR),
         "exportsDir": str(EXPORTS_DIR),
         "roll20Dir": str(ROLL20_DIR),
-        "auroraPortraitsFound": AURORA_PORTRAITS_DIR.exists(),
+        "imagesDir": str(IMAGES_ROOT),
+        "bundledPortraitsFound": BUILTIN_PORTRAITS_DIR.exists(),
     }
 
 
@@ -213,7 +227,13 @@ def api_list_portraits() -> dict[str, Any]:
     items: list[dict[str, str]] = []
     seen = set()
 
-    for folder, prefix in [(LOCAL_PORTRAITS_DIR, "custom"), (AURORA_PORTRAITS_DIR, "aurora")]:
+    folders_order = [
+        (LOCAL_PORTRAITS_DIR, "custom"),
+        (BUILTIN_PORTRAITS_DIR, "portraits"),
+        (COMPANIONS_IMAGES_DIR, "companions"),
+        (SYMBOLS_IMAGES_DIR, "symbols"),
+    ]
+    for folder, prefix in folders_order:
         if not folder.exists():
             continue
         for f in sorted(folder.iterdir(), key=lambda p: p.name.lower()):
@@ -233,7 +253,9 @@ def api_list_portraits() -> dict[str, Any]:
 
 @app.get("/api/portraits/file/{source}/{filename:path}")
 def api_get_portrait_file(source: str, filename: str) -> FileResponse:
-    base = LOCAL_PORTRAITS_DIR if source == "custom" else AURORA_PORTRAITS_DIR
+    base = IMAGE_SOURCE_DIRS.get(source)
+    if base is None:
+        raise HTTPException(status_code=404, detail="Unknown image category")
     target = (base / filename).resolve()
     if not str(target).startswith(str(base.resolve())) or not target.is_file():
         raise HTTPException(status_code=404, detail="Portrait not found")
@@ -345,8 +367,7 @@ def api_export_pdf(payload: dict[str, Any]) -> Response:
     pdf_bytes = generate_character_pdf(
         payload,
         compendium=get_compendium(),
-        aurora_portraits_dir=AURORA_PORTRAITS_DIR,
-        local_portraits_dir=LOCAL_PORTRAITS_DIR,
+        images_dirs=IMAGE_SOURCE_DIRS,
     )
     slug = safe_slug(payload.get("character", {}).get("name") or "Personaje")
     out_path = EXPORTS_DIR / f"{slug}_2024.pdf"
@@ -395,6 +416,8 @@ def api_open_folder(payload: dict[str, Any] | None = None) -> dict[str, Any]:
         target = EXPORTS_DIR
     elif req_target == "roll20":
         target = ROLL20_DIR
+    elif req_target == "images":
+        target = IMAGES_ROOT
     elif req_target == "root":
         target = CHARACTERS_ROOT
     else:

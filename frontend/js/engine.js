@@ -411,7 +411,7 @@ export function createBlankCharacter() {
     alignment: "Neutral Good",
     deity: "",
     xp: 0,
-    portraitUrl: "/api/portraits/file/aurora/default.png",
+    portraitUrl: "/api/portraits/file/companions/default-portrait.jpg",
 
     // Origins
     speciesId: "human|xphb",

@@ -84,12 +84,17 @@
     <div id="ref-dialog-body" class="dialog-body"></div>
   </dialog>
 
-  <!-- Native Modal Dialog: Portrait Gallery Picker -->
+  <!-- Native Modal Dialog: Portrait & Image Gallery Picker -->
   <dialog id="portrait-dialog" class="aurora-dialog dialog-wide">
-    <div class="dialog-header">
-      <h3>Galería de Retratos (Aurora Character Builder)</h3>
-      <div class="dialog-header-tools">
-        <input type="search" id="portrait-search" class="input-search" placeholder="Buscar retrato (elf, wizard, tiefling...)" />
+    <div class="dialog-header" style="flex-wrap:wrap;gap:8px;">
+      <h3>Galería Integrada de Imágenes (Retratos, Compañeros y Símbolos)</h3>
+      <div class="dialog-header-tools" style="flex-wrap:wrap;gap:6px;">
+        <button type="button" class="btn btn-gold btn-sm" data-img-cat="ALL">Todas</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-img-cat="portraits">Retratos</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-img-cat="companions">Compañeros</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-img-cat="symbols">Símbolos</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-img-cat="custom">Subidos</button>
+        <input type="search" id="portrait-search" class="input-search" placeholder="Buscar imagen (elf, owl, mystra...)" />
         <label class="btn btn-gold btn-sm upload-label">
           Subir Imagen
           <input type="file" id="portrait-upload-input" accept="image/*" hidden />

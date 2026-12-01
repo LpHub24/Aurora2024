@@ -79,8 +79,9 @@ def xml_escape(text: str) -> str:
 
 def resolve_portrait_image(
     portrait_url: str,
-    aurora_portraits_dir: Path,
-    local_portraits_dir: Path,
+    images_dirs: dict[str, Path] | None = None,
+    aurora_portraits_dir: Path | None = None,
+    local_portraits_dir: Path | None = None,
     size_px: tuple[int, int] = (240, 240),
 ) -> io.BytesIO | None:
     if not portrait_url:
@@ -92,10 +93,17 @@ def resolve_portrait_image(
         rest = clean.split(marker, 1)[1]
         if "/" in rest:
             src, fname = rest.split("/", 1)
-            base = local_portraits_dir if src == "custom" else aurora_portraits_dir
-            candidate = (base / fname).resolve()
-            if candidate.is_file():
-                target_path = candidate
+            base: Path | None = None
+            if images_dirs and src in images_dirs:
+                base = images_dirs[src]
+            elif src == "custom" and local_portraits_dir:
+                base = local_portraits_dir
+            elif aurora_portraits_dir:
+                base = aurora_portraits_dir
+            if base is not None:
+                candidate = (base / fname).resolve()
+                if str(candidate).startswith(str(base.resolve())) and candidate.is_file():
+                    target_path = candidate
     if not target_path:
         return None
 
@@ -118,8 +126,9 @@ def fmt_mod(val: int) -> str:
 def generate_character_pdf(
     payload: dict[str, Any],
     compendium: dict[str, Any],
-    aurora_portraits_dir: Path,
-    local_portraits_dir: Path,
+    images_dirs: dict[str, Path] | None = None,
+    aurora_portraits_dir: Path | None = None,
+    local_portraits_dir: Path | None = None,
 ) -> bytes:
     char = payload.get("character", {})
     sh = payload.get("computed", {})
@@ -216,7 +225,10 @@ def generate_character_pdf(
     ]
 
     p_img_buf = resolve_portrait_image(
-        char.get("portraitUrl", ""), aurora_portraits_dir, local_portraits_dir
+        char.get("portraitUrl", ""),
+        images_dirs=images_dirs,
+        aurora_portraits_dir=aurora_portraits_dir,
+        local_portraits_dir=local_portraits_dir,
     )
     if p_img_buf:
         img_flow = Image(p_img_buf, width=0.92 * inch, height=0.92 * inch)

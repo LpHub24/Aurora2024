@@ -61,6 +61,7 @@ const state = {
   itemCategoryFilter: "ALL",
   itemRarityFilter: "ALL",
   previewItemId: "greatsword|xphb",
+  portraitCategoryFilter: "portraits",
 };
 
 // --- Toast helper ---
@@ -420,7 +421,7 @@ function renderSidebar() {
   el.innerHTML = `
     <div class="sidebar-hero">
       <button type="button" class="sidebar-portrait-btn" id="btn-open-portraits" title="Cambiar retrato">
-        <img src="${escapeHtml(state.character.portraitUrl || "/api/portraits/file/aurora/default.png")}" alt="Retrato" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 80 80%22><rect width=%2280%22 height=%2280%22 fill=%22%23181d2a%22/><text x=%2250%25%22 y=%2254%25%22 fill=%22%23d4a853%22 font-size=%2224%22 text-anchor=%22middle%22 font-family=%22sans-serif%22>D20</text></svg>'" />
+        <img src="${escapeHtml(state.character.portraitUrl || "/api/portraits/file/companions/default-portrait.jpg")}" alt="Retrato" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 80 80%22><rect width=%2280%22 height=%2280%22 fill=%22%23181d2a%22/><text x=%2250%25%22 y=%2254%25%22 fill=%22%23d4a853%22 font-size=%2224%22 text-anchor=%22middle%22 font-family=%22sans-serif%22>D20</text></svg>'" />
       </button>
       <div style="min-width:0;flex:1;">
         <input type="text" id="sidebar-char-name" class="sidebar-name-input" value="${escapeHtml(state.character.name)}" placeholder="Nombre del personaje" />
@@ -572,7 +573,7 @@ function renderHomeView(vp) {
         .map(
           (c) => `
         <div class="char-card">
-          <img class="char-card-img" src="${escapeHtml(c.portraitUrl || "/api/portraits/file/aurora/default.png")}" alt="" onerror="this.style.opacity=0.2" />
+          <img class="char-card-img" src="${escapeHtml(c.portraitUrl || "/api/portraits/file/companions/default-portrait.jpg")}" alt="" onerror="this.style.opacity=0.2" />
           <div style="flex:1;min-width:0;">
             <div style="font-weight:800;font-size:15px;">${escapeHtml(c.name)}</div>
             <div style="font-size:12px;color:var(--text-muted);margin:2px 0 8px;">
@@ -3266,6 +3267,8 @@ async function exportRoll20CharacterJson() {
 function openPortraitDialog() {
   const dlg = document.getElementById("portrait-dialog");
   if (!dlg) return;
+  const searchInp = document.getElementById("portrait-search");
+  if (searchInp) searchInp.value = "";
   renderPortraitGrid("");
   dlg.showModal();
 }
@@ -3273,18 +3276,30 @@ function openPortraitDialog() {
 function renderPortraitGrid(filterText) {
   const grid = document.getElementById("portrait-dialog-grid");
   if (!grid) return;
+  const cat = state.portraitCategoryFilter || "ALL";
+  document.querySelectorAll("[data-img-cat]").forEach((btn) => {
+    const active = btn.dataset.imgCat === cat;
+    btn.classList.toggle("btn-gold", active);
+    btn.classList.toggle("btn-ghost", !active);
+  });
   const q = (filterText || "").trim().toLowerCase();
-  const list = state.portraits.filter((p) => !q || p.name.toLowerCase().includes(q) || p.filename.toLowerCase().includes(q));
-  grid.innerHTML = list
-    .slice(0, 180)
-    .map(
-      (p) => `
-      <button type="button" class="portrait-tile" data-pick-portrait="${escapeHtml(p.url)}">
-        <img src="${escapeHtml(p.url)}" loading="lazy" alt="${escapeHtml(p.name)}" />
-        <div class="portrait-tile-name">${escapeHtml(p.name)}</div>
-      </button>`
-    )
-    .join("");
+  const list = state.portraits.filter((p) => {
+    if (cat !== "ALL" && p.source !== cat) return false;
+    if (q && !p.name.toLowerCase().includes(q) && !p.filename.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  grid.innerHTML = list.length
+    ? list
+        .slice(0, 400)
+        .map(
+          (p) => `
+          <button type="button" class="portrait-tile" data-pick-portrait="${escapeHtml(p.url)}">
+            <img src="${escapeHtml(p.url)}" loading="lazy" alt="${escapeHtml(p.name)}" />
+            <div class="portrait-tile-name">${escapeHtml(p.name)}</div>
+          </button>`
+        )
+        .join("")
+    : `<div style="grid-column:1/-1;color:var(--text-muted);padding:16px;">No hay imágenes en esta categoría aún.</div>`;
 
   grid.querySelectorAll("[data-pick-portrait]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -3465,6 +3480,14 @@ function bindGlobalEvents() {
   document.querySelectorAll("dialog.aurora-dialog").forEach((dlg) => {
     dlg.addEventListener("click", (e) => {
       if (e.target === dlg) dlg.close();
+    });
+  });
+
+  document.querySelectorAll("[data-img-cat]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.portraitCategoryFilter = btn.dataset.imgCat;
+      const searchVal = document.getElementById("portrait-search")?.value || "";
+      renderPortraitGrid(searchVal);
     });
   });
 
