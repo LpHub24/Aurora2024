@@ -1,5 +1,8 @@
 __pycache__/
 *.pyc
+build/
+dist/
+*.spec
 data/raw_cache/
 data/aurora2024.log
 characters/saves/*.json

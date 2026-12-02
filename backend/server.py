@@ -18,28 +18,28 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
+from backend.paths import (
+    APP_DIR as ROOT_DIR,
+    CHARACTERS_ROOT,
+    FRONTEND_DIR,
+    IMAGES_ROOT,
+    USER_DATA_DIR as DATA_DIR,
+    get_compendium_read_path,
+)
+
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-DATA_DIR = ROOT_DIR / "data"
-FRONTEND_DIR = ROOT_DIR / "frontend"
-COMPENDIUM_PATH = DATA_DIR / "compendium_2024.json"
-
-IMAGES_ROOT = ROOT_DIR / "images"
 BUILTIN_PORTRAITS_DIR = IMAGES_ROOT / "portraits"
 COMPANIONS_IMAGES_DIR = IMAGES_ROOT / "companions"
 SYMBOLS_IMAGES_DIR = IMAGES_ROOT / "symbols"
 
-CHARACTERS_ROOT = ROOT_DIR / "characters"
 CHARACTERS_DIR = CHARACTERS_ROOT / "saves"
 EXPORTS_DIR = CHARACTERS_ROOT / "pdfs"
 ROLL20_DIR = CHARACTERS_ROOT / "roll20"
 LOCAL_PORTRAITS_DIR = CHARACTERS_ROOT / "portraits"
 
-BUILTIN_PORTRAITS_DIR.mkdir(parents=True, exist_ok=True)
-COMPANIONS_IMAGES_DIR.mkdir(parents=True, exist_ok=True)
-SYMBOLS_IMAGES_DIR.mkdir(parents=True, exist_ok=True)
+DATA_DIR.mkdir(parents=True, exist_ok=True)
 CHARACTERS_DIR.mkdir(parents=True, exist_ok=True)
 EXPORTS_DIR.mkdir(parents=True, exist_ok=True)
 ROLL20_DIR.mkdir(parents=True, exist_ok=True)
@@ -69,11 +69,12 @@ def get_compendium(reload_disk: bool = False) -> dict[str, Any]:
     global _COMPENDIUM_CACHE
     if _COMPENDIUM_CACHE is not None and not reload_disk:
         return _COMPENDIUM_CACHE
-    if not COMPENDIUM_PATH.exists():
+    comp_path = get_compendium_read_path()
+    if not comp_path.exists():
         from scripts.sync_5etools import build_compendium
         _COMPENDIUM_CACHE = build_compendium(force_refresh=False)
         return _COMPENDIUM_CACHE
-    _COMPENDIUM_CACHE = json.loads(COMPENDIUM_PATH.read_text(encoding="utf-8"))
+    _COMPENDIUM_CACHE = json.loads(comp_path.read_text(encoding="utf-8"))
     return _COMPENDIUM_CACHE
 
 

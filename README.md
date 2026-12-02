@@ -11,8 +11,15 @@ pip install -r requirements.txt
 
 ## Cómo iniciar la aplicación
 
+### Opción 1: Ejecutable ligero en la raíz (con Python instalado)
 Haz doble clic en:
-- **`Iniciar Aurora 2024.bat`** *(abre la ventana nativa de escritorio sin consola)*
+- **`Aurora 2024.exe`** *(abre la ventana nativa de escritorio con icono propio y sin consola)*
+
+### Opción 2: Versión autónoma portable (sin necesitar Python)
+Para compartir la aplicación con jugadores que **no tengan Python instalado**, usa la carpeta compilada en:
+- **`dist/Aurora 2024/Aurora 2024.exe`**
+
+*(Puedes recompilar ambos ejecutables en cualquier momento con `python scripts/build_exe.py`).*
 
 O desde terminal:
 ```powershell

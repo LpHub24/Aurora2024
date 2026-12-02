@@ -11,10 +11,16 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+import sys
+
 BASE_URL = "https://raw.githubusercontent.com/5etools-mirror-3/5etools-src/main/data/"
 HOMEBREW_BASE_URL = "https://raw.githubusercontent.com/TheGiddyLimit/homebrew/master/"
 DDB_DROPS_REL_PATH = "collection/D&D Beyond; D&D Beyond Drops.json"
-ROOT_DIR = Path(__file__).resolve().parent.parent
+ROOT_DIR = (
+    Path(sys.executable).resolve().parent
+    if getattr(sys, "frozen", False)
+    else Path(__file__).resolve().parent.parent
+)
 DATA_DIR = ROOT_DIR / "data"
 RAW_CACHE_DIR = DATA_DIR / "raw_cache"
 

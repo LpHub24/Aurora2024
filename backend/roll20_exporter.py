@@ -13,10 +13,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from backend.paths import get_r20_defaults_path
 from scripts.sync_5etools import strip_5e_tags
-
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-DEFAULTS_PATH = DATA_DIR / "roll20_2024_defaults.json"
 
 R20_ALNUM = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 R20_NANO = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
@@ -121,7 +119,7 @@ _DEFAULTS_CACHE: dict[str, Any] | None = None
 def _load_defaults() -> dict[str, Any]:
     global _DEFAULTS_CACHE
     if _DEFAULTS_CACHE is None:
-        _DEFAULTS_CACHE = json.loads(DEFAULTS_PATH.read_text(encoding="utf-8"))
+        _DEFAULTS_CACHE = json.loads(get_r20_defaults_path().read_text(encoding="utf-8"))
     return _DEFAULTS_CACHE
 
 

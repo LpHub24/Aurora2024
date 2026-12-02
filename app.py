@@ -9,12 +9,16 @@ import os
 import sys
 from pathlib import Path
 
-ROOT_DIR = Path(__file__).resolve().parent
+ROOT_DIR = (
+    Path(sys.executable).resolve().parent
+    if getattr(sys, "frozen", False)
+    else Path(__file__).resolve().parent
+)
 os.chdir(ROOT_DIR)
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-# When launched via pythonw.exe / pyw.exe, sys.stdout and sys.stderr are None,
+# When launched via pythonw.exe / pyw.exe or frozen GUI .exe, sys.stdout and sys.stderr are None,
 # which crashes uvicorn's default formatter and print() calls. Redirect to a log file.
 if sys.stdout is None or sys.stderr is None:
     log_dir = ROOT_DIR / "data"
@@ -29,11 +33,15 @@ import argparse
 import socket
 import threading
 import time
+import urllib.request
 import webbrowser
-from urllib.request import urlopen
 
 import uvicorn
 
+# Explicit imports so PyInstaller bundles all dynamic backend/script modules
+import backend.pdf_exporter  # noqa: F401
+import backend.roll20_exporter  # noqa: F401
+import scripts.sync_5etools  # noqa: F401
 from backend.server import app
 
 
@@ -47,10 +55,11 @@ def find_free_port(preferred: int = 8765) -> int:
 
 
 def wait_for_server(url: str, timeout: float = 15.0) -> bool:
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     deadline = time.time() + timeout
     while time.time() < deadline:
         try:
-            with urlopen(f"{url}/api/health", timeout=1.0) as resp:
+            with opener.open(f"{url}/api/health", timeout=1.0) as resp:
                 if resp.status == 200:
                     return True
         except Exception:
