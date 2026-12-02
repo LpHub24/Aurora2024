@@ -278,19 +278,71 @@ function renderNestedSubChoiceBox(scopeKey, comp, sh) {
 }
 
 // --- Compendium Filtering by Enabled 2024 Sources ---
+function filterEntryRefsBySource(entries, okFn) {
+  if (!Array.isArray(entries)) return entries;
+  return entries.map((node) => {
+    if (!node || typeof node !== "object") return node;
+    if (node.type === "options" && Array.isArray(node.entries)) {
+      return {
+        ...node,
+        entries: node.entries.filter((e) => {
+          if (e?.type === "refOptionalfeature" && typeof e.optionalfeature === "string") {
+            const parts = e.optionalfeature.split("|");
+            const optSrc = parts[1] || "XPHB";
+            return okFn(optSrc);
+          }
+          return true;
+        }),
+      };
+    }
+    if (Array.isArray(node.entries)) {
+      return { ...node, entries: filterEntryRefsBySource(node.entries, okFn) };
+    }
+    return node;
+  });
+}
+
 function filteredCompendium() {
   if (!state.compendium) return null;
-  const ok = (src) => state.enabledSources.has(src);
+  const ok = (src) => !src || state.enabledSources.has(src);
   return {
     ...state.compendium,
     species: state.compendium.species.filter((x) => ok(x.source)),
     backgrounds: state.compendium.backgrounds.filter((x) => ok(x.source)),
     classes: state.compendium.classes
       .filter((x) => ok(x.source))
-      .map((c) => ({
-        ...c,
-        subclasses: (c.subclasses || []).filter((sc) => ok(sc.source)),
-      })),
+      .map((c) => {
+        const filteredFeaturesByLevel = {};
+        for (const [lv, arr] of Object.entries(c.featuresByLevel || {})) {
+          filteredFeaturesByLevel[lv] = (arr || [])
+            .filter((f) => ok(f.source) || (c.source !== "XPHB" && f.source === "XPHB"))
+            .map((f) => ({
+              ...f,
+              entries: filterEntryRefsBySource(f.entries, ok),
+            }));
+        }
+        return {
+          ...c,
+          featuresByLevel: filteredFeaturesByLevel,
+          optionalfeatureProgression: (c.optionalfeatureProgression || []).filter((op) => !op.source || ok(op.source)),
+          featProgression: (c.featProgression || []).filter((fp) => !fp.source || ok(fp.source)),
+          subclasses: (c.subclasses || [])
+            .filter((sc) => ok(sc.source))
+            .map((sc) => ({
+              ...sc,
+              features: (sc.features || [])
+                .filter((sf) => ok(sf.source) || (sc.source !== "XPHB" && sf.source === "XPHB"))
+                .map((sf) => ({
+                  ...sf,
+                  entries: filterEntryRefsBySource(sf.entries, ok),
+                })),
+              optionalfeatureProgression: (sc.optionalfeatureProgression || []).filter(
+                (op) => !op.source || ok(op.source)
+              ),
+              featProgression: (sc.featProgression || []).filter((fp) => !fp.source || ok(fp.source)),
+            })),
+        };
+      }),
     feats: state.compendium.feats.filter((x) => ok(x.source)),
     optionalFeatures: state.compendium.optionalFeatures.filter((x) => ok(x.source)),
     items: state.compendium.items.filter((x) => ok(x.source)),
@@ -2309,8 +2361,9 @@ function renderSpellsStep(vp) {
   const previewSp =
     comp.spells.find((s) => s.id === state.previewSpellId) || spells[0] || comp.spells[0];
 
-  const cantripSet = new Set(state.character.selectedCantripIds || []);
-  const prepSet = new Set(state.character.preparedSpellIds || []);
+  const activeSpellIdSet = new Set(comp.spells.map((s) => s.id));
+  const cantripSet = new Set((state.character.selectedCantripIds || []).filter((id) => activeSpellIdSet.has(id)));
+  const prepSet = new Set((state.character.preparedSpellIds || []).filter((id) => activeSpellIdSet.has(id)));
 
   const slotsSummary = sc
     ? sc.pact
@@ -3211,6 +3264,7 @@ async function exportPdfCharacterSheet() {
       body: JSON.stringify({
         character: state.character,
         computed: state.sheet,
+        enabledSources: [...state.enabledSources],
       }),
     });
     if (!res.ok) throw new Error(await res.text());
@@ -3240,6 +3294,7 @@ async function exportRoll20CharacterJson() {
       body: JSON.stringify({
         character: state.character,
         computed: state.sheet,
+        enabledSources: [...state.enabledSources],
       }),
     });
     if (!res.ok) throw new Error(await res.text());

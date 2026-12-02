@@ -77,6 +77,56 @@ def get_compendium(reload_disk: bool = False) -> dict[str, Any]:
     return _COMPENDIUM_CACHE
 
 
+def filter_compendium_by_sources(compendium: dict[str, Any], enabled_sources: list[str] | None) -> dict[str, Any]:
+    """Filter compendium classes, class features, subclasses, feats, items, and spells by enabled book sources."""
+    if not enabled_sources:
+        return compendium
+    allowed = {str(s).strip() for s in enabled_sources if str(s).strip()}
+    if not allowed:
+        return compendium
+
+    def ok(src: Any) -> bool:
+        return not src or str(src) in allowed
+
+    filtered_classes = []
+    for c in compendium.get("classes") or []:
+        c_src = c.get("source")
+        if not ok(c_src):
+            continue
+        f_by_lvl: dict[str, list[dict[str, Any]]] = {}
+        for lv_k, arr in (c.get("featuresByLevel") or {}).items():
+            f_by_lvl[lv_k] = [
+                f for f in (arr or [])
+                if ok(f.get("source")) or (c_src != "XPHB" and f.get("source") == "XPHB")
+            ]
+        f_subs = []
+        for sc in c.get("subclasses") or []:
+            sc_src = sc.get("source")
+            if not ok(sc_src):
+                continue
+            sc_copy = dict(sc)
+            sc_copy["features"] = [
+                sf for sf in (sc.get("features") or [])
+                if ok(sf.get("source")) or (sc_src != "XPHB" and sf.get("source") == "XPHB")
+            ]
+            f_subs.append(sc_copy)
+
+        c_copy = dict(c)
+        c_copy["featuresByLevel"] = f_by_lvl
+        c_copy["subclasses"] = f_subs
+        filtered_classes.append(c_copy)
+
+    out = dict(compendium)
+    out["species"] = [x for x in (compendium.get("species") or []) if ok(x.get("source"))]
+    out["backgrounds"] = [x for x in (compendium.get("backgrounds") or []) if ok(x.get("source"))]
+    out["classes"] = filtered_classes
+    out["feats"] = [x for x in (compendium.get("feats") or []) if ok(x.get("source"))]
+    out["optionalFeatures"] = [x for x in (compendium.get("optionalFeatures") or []) if ok(x.get("source"))]
+    out["items"] = [x for x in (compendium.get("items") or []) if ok(x.get("source"))]
+    out["spells"] = [x for x in (compendium.get("spells") or []) if ok(x.get("source"))]
+    return out
+
+
 def safe_slug(text: str) -> str:
     cleaned = re.sub(r"[^a-zA-Z0-9_\-\sáéíóúÁÉÍÓÚñÑ]", "", text or "Personaje").strip()
     cleaned = re.sub(r"\s+", "_", cleaned)
@@ -364,9 +414,10 @@ def api_export_pdf(payload: dict[str, Any]) -> Response:
     if isinstance(payload.get("character"), dict):
         payload["character"] = sanitize_character_payload(dict(payload["character"]))
 
+    active_comp = filter_compendium_by_sources(get_compendium(), payload.get("enabledSources"))
     pdf_bytes = generate_character_pdf(
         payload,
-        compendium=get_compendium(),
+        compendium=active_comp,
         images_dirs=IMAGE_SOURCE_DIRS,
     )
     slug = safe_slug(payload.get("character", {}).get("name") or "Personaje")
@@ -390,9 +441,10 @@ def api_export_roll20(payload: dict[str, Any]) -> Response:
     if isinstance(payload.get("character"), dict):
         payload["character"] = sanitize_character_payload(dict(payload["character"]))
 
+    active_comp = filter_compendium_by_sources(get_compendium(), payload.get("enabledSources"))
     roll20_obj = generate_roll20_json(
         payload,
-        compendium=get_compendium(),
+        compendium=active_comp,
     )
     json_bytes = json.dumps(roll20_obj, ensure_ascii=False, indent="\t").encode("utf-8")
     slug = safe_slug(payload.get("character", {}).get("name") or "Personaje")

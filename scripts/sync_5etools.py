@@ -631,10 +631,17 @@ def parse_classes(force_refresh: bool = False) -> list[dict[str, Any]]:
     out = []
     for _, filename in idx.items():
         d = fetch_json(f"class/{filename}", force_refresh)
-        cf_lookup: dict[tuple[str, str, str, int], dict[str, Any]] = {}
+        cf_lookup_5: dict[tuple[str, str, str, int, str], dict[str, Any]] = {}
+        cf_lookup_4: dict[tuple[str, str, str, int], dict[str, Any]] = {}
         for cf in d.get("classFeature", []):
-            key = (cf.get("name", ""), cf.get("className", ""), cf.get("classSource", ""), cf.get("level", 1))
-            cf_lookup[key] = cf
+            cf_src = cf.get("source", "")
+            if cf_src not in ALLOWED_SOURCES:
+                continue
+            k5 = (cf.get("name", ""), cf.get("className", ""), cf.get("classSource", ""), cf.get("level", 1), cf_src)
+            cf_lookup_5[k5] = cf
+            k4 = (cf.get("name", ""), cf.get("className", ""), cf.get("classSource", ""), cf.get("level", 1))
+            if k4 not in cf_lookup_4 or cf_src == cf.get("classSource"):
+                cf_lookup_4[k4] = cf
 
         scf_lookup: dict[tuple[str, str, str, str, str, int], dict[str, Any]] = {}
         for scf in list(d.get("subclassFeature", [])) + list(ddb_sc_features):
@@ -668,17 +675,27 @@ def parse_classes(force_refresh: bool = False) -> list[dict[str, Any]]:
                 if len(parts) < 4:
                     continue
                 f_name, f_cls, f_src, f_lvl_str = parts[0], parts[1], parts[2], parts[3]
+                ref_feat_src = parts[4] if len(parts) >= 5 and parts[4] else ""
                 f_lvl = int(f_lvl_str)
                 if gain_sub:
                     gain_sub_levels.append(f_lvl)
                 if f_name == "Ability Score Improvement":
                     asi_levels.append(f_lvl)
 
-                cf_obj = cf_lookup.get((f_name, f_cls, f_src, f_lvl))
+                cf_obj = (
+                    cf_lookup_5.get((f_name, f_cls, f_src, f_lvl, ref_feat_src))
+                    if ref_feat_src
+                    else cf_lookup_4.get((f_name, f_cls, f_src, f_lvl))
+                )
+                resolved_src = ref_feat_src or (cf_obj.get("source", f_src) if cf_obj else f_src)
+                if resolved_src not in ALLOWED_SOURCES:
+                    continue
+
                 features_by_level[str(f_lvl)].append({
                     "name": f_name,
                     "level": f_lvl,
-                    "source": cf_obj.get("source", f_src) if cf_obj else f_src,
+                    "source": resolved_src,
+                    "isVariant": bool(cf_obj.get("isClassFeatureVariant", False)) if cf_obj else False,
                     "gainSubclassFeature": gain_sub,
                     "entries": cf_obj.get("entries", []) if cf_obj else [],
                 })
