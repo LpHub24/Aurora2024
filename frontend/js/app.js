@@ -471,6 +471,10 @@ function renderSidebar() {
       : "";
 
   el.innerHTML = `
+    <div class="sidebar-drawer-bar">
+      <strong style="font-size:12px;color:var(--accent-gold);letter-spacing:0.6px;">RESUMEN DEL PERSONAJE</strong>
+      <button type="button" id="btn-close-sidebar" class="btn btn-ghost btn-sm" aria-label="Cerrar resumen">&times; Cerrar</button>
+    </div>
     <div class="sidebar-hero">
       <button type="button" class="sidebar-portrait-btn" id="btn-open-portraits" title="Cambiar retrato">
         <img src="${escapeHtml(state.character.portraitUrl || "/api/portraits/file/companions/default-portrait.jpg")}" alt="Retrato" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 80 80%22><rect width=%2280%22 height=%2280%22 fill=%22%23181d2a%22/><text x=%2250%25%22 y=%2254%25%22 fill=%22%23d4a853%22 font-size=%2224%22 text-anchor=%22middle%22 font-family=%22sans-serif%22>D20</text></svg>'" />
@@ -560,6 +564,16 @@ function renderSidebar() {
     persistDraft();
   });
   document.getElementById("btn-open-portraits")?.addEventListener("click", openPortraitDialog);
+  document.getElementById("btn-close-sidebar")?.addEventListener("click", () => toggleSidebarDrawer(false));
+}
+
+function toggleSidebarDrawer(forceState) {
+  const shell = document.getElementById("app-shell");
+  const toggleBtn = document.getElementById("btn-toggle-sidebar");
+  if (!shell) return;
+  const next = typeof forceState === "boolean" ? forceState : !shell.classList.contains("sidebar-open");
+  shell.classList.toggle("sidebar-open", next);
+  if (toggleBtn) toggleBtn.setAttribute("aria-expanded", next ? "true" : "false");
 }
 
 function renderStatusBar() {
@@ -732,7 +746,7 @@ function renderSourcesView(vp) {
         </div>
         <button type="button" class="btn btn-gold" id="btn-resync-5etools">Sincronizar con 5e.tools</button>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:8px;">
+      <div class="sources-grid">
         ${sourcesRows}
       </div>
     </div>
@@ -961,7 +975,7 @@ function renderOriginsStep(vp) {
     <div class="split-browser">
       <div class="browser-list-pane">
         <div class="browser-toolbar">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <div class="toolbar-split">
             <button type="button" class="btn ${isSpecies ? "btn-crimson" : "btn-ghost"}" data-origin-mode="species">Especies (${comp.species.length})</button>
             <button type="button" class="btn ${!isSpecies ? "btn-crimson" : "btn-ghost"}" data-origin-mode="background">Trasfondos (${comp.backgrounds.length})</button>
           </div>
@@ -1327,7 +1341,7 @@ function renderClassStep(vp) {
                 </div>
               </div>
 
-              <div class="split-browser" style="height:370px;min-height:330px;">
+              <div class="split-browser split-browser--nested">
                 <div class="browser-list-pane">
                   <div class="browser-toolbar">
                     <input type="search" class="input-search" data-opt-search="${escapeHtml(gKey)}" placeholder="Buscar opción..." value="${escapeHtml(state.optSearchByGroup[gKey] || "")}" />
@@ -1414,7 +1428,7 @@ function renderClassStep(vp) {
             Armaduras: ${(previewCls.armorProficiencies || []).join(", ") || "Ninguna"}
           </div>
         </div>
-        <div style="display:flex;gap:10px;align-items:center;">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
           <label style="font-size:12px;color:var(--text-muted);">Nivel:</label>
           <select id="sel-char-level" class="input-select" style="width:95px;">
             ${Array.from({ length: 20 }, (_, i) => i + 1)
@@ -1939,7 +1953,7 @@ function renderAbilitiesStep(vp) {
                     Categorías permitidas: ${sdef.categories.join(", ")}
                   </div>
                 </div>
-                <div style="display:flex;gap:6px;align-items:center;">
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
                   ${
                     sdef.allowAsi2
                       ? `<button type="button" class="btn btn-sm ${cur.mode === "asi" ? "btn-gold" : "btn-ghost"}" data-slot-mode="asi" data-slot-key="${escapeHtml(sdef.slotKey)}">+2 Característica</button>`
@@ -2068,7 +2082,7 @@ function renderAbilitiesStep(vp) {
         ${targetSlotObj ? `<button type="button" class="btn btn-ghost btn-sm" id="btn-clear-slot-filter">Ver todas las categorías</button>` : ""}
       </div>
 
-      <div class="split-browser" style="height:470px;min-height:420px;">
+      <div class="split-browser split-browser--catalog">
         <div class="browser-list-pane">
           <div class="browser-toolbar">
             <input type="search" id="feat-search-input" class="input-search" placeholder="Buscar dote (Alert, War Caster, Boon...)" value="${escapeHtml(state.featSearch)}" />
@@ -2407,11 +2421,11 @@ function renderSpellsStep(vp) {
       }
     </div>
 
-    <div class="split-browser" style="height:calc(100vh - 245px);">
+    <div class="split-browser split-browser--spells">
       <div class="browser-list-pane">
         <div class="browser-toolbar">
           <input type="search" id="spell-search-input" class="input-search" placeholder="Buscar conjuro 2024 (Fireball, Shield, Healing Word...)" value="${escapeHtml(state.spellSearch)}" />
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <div class="toolbar-split">
             <select id="sel-spell-lvl" class="input-select">
               <option value="ALL" ${state.spellLevelFilter === "ALL" ? "selected" : ""}>Todos los Niveles</option>
               <option value="0" ${state.spellLevelFilter === "0" ? "selected" : ""}>Trucos (Cantrips)</option>
@@ -2661,11 +2675,11 @@ function renderEquipmentStep(vp) {
         <h3 class="panel-title">Catálogo 5e.tools de Armas, Armaduras y Objetos Mágicos (${items.length})</h3>
       </div>
 
-      <div class="split-browser" style="height:480px;min-height:420px;">
+      <div class="split-browser split-browser--catalog">
         <div class="browser-list-pane">
           <div class="browser-toolbar">
             <input type="search" id="item-search-input" class="input-search" placeholder="Buscar objeto, arma o maestría (Longsword, Plate, Bag of Holding...)" value="${escapeHtml(state.itemSearch)}" />
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            <div class="toolbar-split">
               <select id="sel-item-cat" class="input-select">
                 <option value="ALL" ${state.itemCategoryFilter === "ALL" ? "selected" : ""}>Todas las Categorías</option>
                 <option value="Weapon" ${state.itemCategoryFilter === "Weapon" ? "selected" : ""}>Armas (Weapons)</option>
@@ -2888,9 +2902,9 @@ function renderDetailsStep(vp) {
           <button type="button" class="btn btn-gold btn-sm" id="btn-details-portrait">Abrir Galería de Aurora (${state.portraits.length})</button>
         </div>
 
-        <div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:14px;">
-          <img src="${escapeHtml(c.portraitUrl)}" alt="Retrato" style="width:125px;height:125px;object-fit:cover;border-radius:10px;border:2px solid var(--accent-gold);" />
-          <div style="flex:1;display:grid;gap:8px;">
+        <div class="identity-hero">
+          <img src="${escapeHtml(c.portraitUrl)}" alt="Retrato" style="width:125px;height:125px;object-fit:cover;border-radius:10px;border:2px solid var(--accent-gold);flex-shrink:0;" />
+          <div class="identity-fields">
             <div>
               <label style="font-size:12px;color:var(--text-muted);">Nombre del Personaje</label>
               <input type="text" class="input-text" data-char-field="name" value="${escapeHtml(c.name)}" />
@@ -2989,10 +3003,10 @@ function renderCharacterSheetView(vp) {
   vp.innerHTML = `
     <div class="sheet-container">
       <div class="sheet-banner">
-        <div style="display:flex;gap:16px;align-items:center;">
+        <div class="sheet-banner-hero">
           <img class="sheet-portrait" src="${escapeHtml(c.portraitUrl)}" alt="" />
-          <div>
-            <h1 style="margin:0;font-size:24px;color:var(--accent-gold);">${escapeHtml(c.name)}</h1>
+          <div class="sheet-banner-info">
+            <h1 style="margin:0;font-size:clamp(19px, 2.2vw, 24px);color:var(--accent-gold);overflow-wrap:anywhere;">${escapeHtml(c.name)}</h1>
             <div style="font-size:14px;color:var(--text-main);margin-top:3px;">
               Nivel ${sh.level} · ${escapeHtml(sh.species?.name || "")} ${c.speciesLineage ? `(${escapeHtml(c.speciesLineage)})` : ""} ·
               ${escapeHtml(sh.cls?.name || "")} ${sh.subclass ? `— ${escapeHtml(sh.subclass.name)}` : ""}
@@ -3049,6 +3063,7 @@ function renderCharacterSheetView(vp) {
             ${
               sh.attacks.length
                 ? `
+              <div class="entry-table-wrap">
               <table class="entry-table">
                 <thead><tr><th>Arma</th><th>Ataque</th><th>Daño</th><th>Maestría 2024</th></tr></thead>
                 <tbody>
@@ -3064,7 +3079,8 @@ function renderCharacterSheetView(vp) {
                     )
                     .join("")}
                 </tbody>
-              </table>`
+              </table>
+              </div>`
                 : `<div style="color:var(--text-muted);font-size:13px;">Equipa armas en la pestaña Objetos y Equipo para calcular tus ataques automáticamente.</div>`
             }
           </div>
@@ -3421,6 +3437,15 @@ function bindGlobalEvents() {
   document.getElementById("btn-save-char")?.addEventListener("click", saveCurrentCharacter);
   document.getElementById("btn-export-roll20")?.addEventListener("click", exportRoll20CharacterJson);
   document.getElementById("btn-export-pdf")?.addEventListener("click", exportPdfCharacterSheet);
+
+  document.getElementById("btn-toggle-sidebar")?.addEventListener("click", () => toggleSidebarDrawer());
+  document.getElementById("sidebar-backdrop")?.addEventListener("click", () => toggleSidebarDrawer(false));
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") toggleSidebarDrawer(false);
+  });
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 960) toggleSidebarDrawer(false);
+  });
 
   // Delegated click handler for 5e.tools inline {@spell}/{@item}/{@feat} links, dialog closes & nested sub-choices
   document.addEventListener("click", (e) => {

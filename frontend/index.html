@@ -12,8 +12,18 @@
     <!-- Top Aurora Ribbon -->
     <header class="top-ribbon">
       <div class="brand-area">
+        <button
+          type="button"
+          id="btn-toggle-sidebar"
+          class="btn btn-ghost btn-sm sidebar-toggle-btn"
+          aria-controls="char-sidebar"
+          aria-expanded="false"
+          title="Mostrar u ocultar resumen del personaje"
+        >
+          ☰ Ficha
+        </button>
         <div class="brand-emblem" aria-hidden="true">A24</div>
-        <div>
+        <div class="brand-text">
           <div class="brand-title">AURORA <span class="brand-year">2024</span></div>
           <div class="brand-subtitle">D&amp;D 5.5e Character Builder · Datos 5e.tools</div>
         </div>
@@ -58,6 +68,7 @@
 
     <!-- Main Workspace -->
     <div class="workspace-grid">
+      <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
       <!-- Left Persistent Character Dock (Aurora Quick Sidebar) -->
       <aside id="char-sidebar" class="char-sidebar"></aside>
 

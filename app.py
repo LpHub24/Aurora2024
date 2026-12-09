@@ -119,7 +119,7 @@ def main() -> None:
             url=base_url,
             width=1500,
             height=930,
-            min_size=(1120, 720),
+            min_size=(480, 420),
             background_color="#0b0d14",
             text_select=True,
             hidden=bool(args.auto_close_sec > 0),
