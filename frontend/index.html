@@ -25,7 +25,7 @@
         <div class="brand-emblem" aria-hidden="true">A24</div>
         <div class="brand-text">
           <div class="brand-title">AURORA <span class="brand-year">2024</span></div>
-          <div class="brand-subtitle">D&amp;D 5.5e Character Builder · Datos 5e.tools</div>
+          <div class="brand-subtitle">D&amp;D 5e Builder (2024 · 2014 · Homebrew) · 5e.tools</div>
         </div>
       </div>
 
@@ -82,7 +82,7 @@
     <footer id="status-bar" class="status-bar">
       <div id="status-left" class="status-left">Listo</div>
       <div id="status-warnings" class="status-warnings"></div>
-      <div id="status-right" class="status-right">5e.tools Edition: 2024 (5.5e)</div>
+      <div id="status-right" class="status-right">5e.tools: 2024 · 2014 · Homebrew</div>
     </footer>
   </div>
 
@@ -114,6 +114,30 @@
       </div>
     </div>
     <div id="portrait-dialog-grid" class="dialog-body portrait-grid"></div>
+  </dialog>
+
+  <!-- Native Modal Dialog: 5e.tools Online Homebrew Repository Installer -->
+  <dialog id="hb-catalog-dialog" class="aurora-dialog dialog-wide">
+    <div class="dialog-header">
+      <h3>Repositorio Homebrew 5e.tools Online (TheGiddyLimit/homebrew)</h3>
+      <button type="button" class="dialog-close" data-close-dialog="hb-catalog-dialog" aria-label="Cerrar">&times;</button>
+    </div>
+    <div class="dialog-body">
+      <div class="toolbar-split" style="margin-bottom:12px;">
+        <input type="search" id="hb-repo-search" class="input-search" placeholder="Buscar por autor o libro (LaserLlama, Kibbles, Mercer, Grim Hollow, Valda...)" />
+        <select id="hb-repo-prop" class="input-select">
+          <option value="all">Todo tipo de contenido de jugador</option>
+          <option value="class">Clases Completas (Classes)</option>
+          <option value="subclass">Subclases (Subclasses)</option>
+          <option value="race">Especies / Razas (Races)</option>
+          <option value="background">Trasfondos (Backgrounds)</option>
+          <option value="feat">Dotes (Feats)</option>
+          <option value="spell">Conjuros (Spells)</option>
+          <option value="item">Objetos y Armas (Items)</option>
+        </select>
+      </div>
+      <div id="hb-repo-results" style="display:grid;gap:8px;"></div>
+    </div>
   </dialog>
 
   <!-- Toast Notification -->

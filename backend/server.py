@@ -9,6 +9,8 @@ import re
 import subprocess
 import sys
 import uuid
+import urllib.parse
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -24,6 +26,7 @@ from backend.paths import (
     FRONTEND_DIR,
     IMAGES_ROOT,
     USER_DATA_DIR as DATA_DIR,
+    USER_HOMEBREW_DIR,
     get_compendium_read_path,
 )
 
@@ -40,6 +43,7 @@ ROLL20_DIR = CHARACTERS_ROOT / "roll20"
 LOCAL_PORTRAITS_DIR = CHARACTERS_ROOT / "portraits"
 
 DATA_DIR.mkdir(parents=True, exist_ok=True)
+USER_HOMEBREW_DIR.mkdir(parents=True, exist_ok=True)
 CHARACTERS_DIR.mkdir(parents=True, exist_ok=True)
 EXPORTS_DIR.mkdir(parents=True, exist_ok=True)
 ROLL20_DIR.mkdir(parents=True, exist_ok=True)
@@ -98,7 +102,7 @@ def filter_compendium_by_sources(compendium: dict[str, Any], enabled_sources: li
         for lv_k, arr in (c.get("featuresByLevel") or {}).items():
             f_by_lvl[lv_k] = [
                 f for f in (arr or [])
-                if ok(f.get("source")) or (c_src != "XPHB" and f.get("source") == "XPHB")
+                if ok(f.get("source")) or f.get("source") == c_src
             ]
         f_subs = []
         for sc in c.get("subclasses") or []:
@@ -108,7 +112,7 @@ def filter_compendium_by_sources(compendium: dict[str, Any], enabled_sources: li
             sc_copy = dict(sc)
             sc_copy["features"] = [
                 sf for sf in (sc.get("features") or [])
-                if ok(sf.get("source")) or (sc_src != "XPHB" and sf.get("source") == "XPHB")
+                if ok(sf.get("source")) or sf.get("source") in (sc_src, c_src)
             ]
             f_subs.append(sc_copy)
 
@@ -264,12 +268,192 @@ def api_get_compendium() -> JSONResponse:
 
 
 @app.post("/api/sync")
-def api_sync_compendium() -> dict[str, Any]:
+def api_sync_compendium(payload: dict[str, Any] | None = None) -> dict[str, Any]:
     from scripts.sync_5etools import build_compendium
-    comp = build_compendium(force_refresh=True)
+    force = bool((payload or {}).get("forceRefresh", False))
+    comp = build_compendium(force_refresh=force)
     global _COMPENDIUM_CACHE
     _COMPENDIUM_CACHE = comp
-    return {"status": "synced", "counts": comp["meta"]["counts"]}
+    return {"status": "synced", "counts": comp["meta"]["counts"], "divisions": comp["meta"].get("divisions", {})}
+
+
+_HB_CATALOG_CACHE: list[dict[str, Any]] | None = None
+_PLAYER_HB_PROPS = ("class", "subclass", "race", "subrace", "background", "feat", "optionalfeature", "spell", "item", "baseitem")
+
+
+def _load_hb_online_catalog() -> list[dict[str, Any]]:
+    global _HB_CATALOG_CACHE
+    if _HB_CATALOG_CACHE is not None:
+        return _HB_CATALOG_CACHE
+
+    cache_file = DATA_DIR / "raw_cache" / "homebrew__online_catalog.json"
+    cache_file.parent.mkdir(parents=True, exist_ok=True)
+    if cache_file.is_file():
+        try:
+            _HB_CATALOG_CACHE = json.loads(cache_file.read_text(encoding="utf-8"))
+            return _HB_CATALOG_CACHE
+        except Exception:
+            pass
+
+    hb_base = "https://raw.githubusercontent.com/TheGiddyLimit/homebrew/master/_generated/"
+    req_props = urllib.request.Request(hb_base + "index-props.json", headers={"User-Agent": "Aurora2024/2.0"})
+    with urllib.request.urlopen(req_props, timeout=25) as r1:
+        props_data = json.loads(r1.read().decode("utf-8"))
+
+    req_meta = urllib.request.Request(hb_base + "index-meta.json", headers={"User-Agent": "Aurora2024/2.0"})
+    with urllib.request.urlopen(req_meta, timeout=25) as r2:
+        meta_data = json.loads(r2.read().decode("utf-8"))
+
+    by_path: dict[str, set[str]] = {}
+    for prop in _PLAYER_HB_PROPS:
+        for rel_p in (props_data.get(prop) or {}).keys():
+            by_path.setdefault(rel_p, set()).add(prop)
+
+    catalog: list[dict[str, Any]] = []
+    for rel_p, prop_set in sorted(by_path.items()):
+        fname = rel_p.split("/", 1)[-1].replace(".json", "")
+        if ";" in fname:
+            author_part, title_part = [x.strip() for x in fname.split(";", 1)]
+        else:
+            author_part, title_part = "", fname.strip()
+        m = meta_data.get(rel_p) or meta_data.get(f"{fname}.json") or {}
+        names = m.get("n") or [title_part]
+        abbrevs = m.get("a") or []
+        edition_flag = "2024" if m.get("e") == 1 or "2024" in title_part else "2014 / 5e"
+        catalog.append({
+            "relPath": rel_p,
+            "title": names[0] if names else title_part,
+            "author": author_part,
+            "abbrev": abbrevs[0] if abbrevs else "",
+            "editionHint": edition_flag,
+            "contents": sorted(prop_set),
+        })
+
+    cache_file.write_text(json.dumps(catalog, ensure_ascii=False), encoding="utf-8")
+    _HB_CATALOG_CACHE = catalog
+    return catalog
+
+
+@app.get("/api/homebrew/catalog")
+def api_search_homebrew_catalog(q: str = "", prop: str = "") -> dict[str, Any]:
+    try:
+        catalog = _load_hb_online_catalog()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"No se pudo consultar el catálogo Homebrew de 5e.tools: {exc}")
+
+    installed_files = {p.name.lower() for p in USER_HOMEBREW_DIR.glob("*.json")}
+    q_low = q.strip().lower()
+    prop_low = prop.strip().lower()
+
+    matches = []
+    for entry in catalog:
+        if prop_low and prop_low != "all" and prop_low not in entry["contents"]:
+            continue
+        if q_low:
+            hay = f"{entry['title']} {entry['author']} {entry['abbrev']} {entry['relPath']}".lower()
+            if q_low not in hay:
+                continue
+        safe_fn = safe_slug(Path(entry["relPath"]).stem) + ".json"
+        matches.append({
+            **entry,
+            "installed": safe_fn.lower() in installed_files,
+            "localFilename": safe_fn,
+        })
+        if len(matches) >= 80:
+            break
+
+    return {"totalCatalog": len(catalog), "results": matches}
+
+
+@app.post("/api/homebrew/install")
+def api_install_homebrew_from_repo(payload: dict[str, Any]) -> dict[str, Any]:
+    from scripts.sync_5etools import HOMEBREW_BASE_URL, build_compendium
+
+    rel_path = str((payload or {}).get("relPath") or "").strip()
+    if not rel_path or ".." in rel_path or not rel_path.endswith(".json"):
+        raise HTTPException(status_code=400, detail="Ruta de paquete Homebrew inválida")
+
+    url = HOMEBREW_BASE_URL + urllib.parse.quote(rel_path)
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Aurora2024/2.0"})
+        with urllib.request.urlopen(req, timeout=35) as resp:
+            raw_bytes = resp.read()
+        doc = json.loads(raw_bytes.decode("utf-8"))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Error descargando Homebrew desde 5e.tools: {exc}")
+
+    out_name = safe_slug(Path(rel_path).stem) + ".json"
+    out_path = USER_HOMEBREW_DIR / out_name
+    out_path.write_bytes(raw_bytes)
+
+    new_codes = [
+        str(s.get("json")).strip()
+        for s in (doc.get("_meta") or {}).get("sources", [])
+        if isinstance(s, dict) and s.get("json")
+    ]
+
+    comp = build_compendium(force_refresh=False)
+    global _COMPENDIUM_CACHE
+    _COMPENDIUM_CACHE = comp
+    return {
+        "status": "installed",
+        "filename": out_name,
+        "addedSources": new_codes,
+        "counts": comp["meta"]["counts"],
+    }
+
+
+@app.post("/api/homebrew/upload")
+async def api_upload_homebrew_file(file: UploadFile = File(...)) -> dict[str, Any]:
+    from scripts.sync_5etools import build_compendium
+
+    fname = file.filename or "homebrew.json"
+    if not fname.lower().endswith(".json"):
+        raise HTTPException(status_code=400, detail="El archivo Homebrew debe tener formato .json (estándar 5e.tools)")
+
+    raw_bytes = await file.read()
+    try:
+        doc = json.loads(raw_bytes.decode("utf-8"))
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"JSON inválido: {exc}")
+
+    if not isinstance(doc, dict):
+        raise HTTPException(status_code=400, detail="Estructura Homebrew inválida (se esperaba un objeto JSON 5e.tools)")
+
+    out_name = safe_slug(Path(fname).stem) + ".json"
+    out_path = USER_HOMEBREW_DIR / out_name
+    out_path.write_bytes(raw_bytes)
+
+    new_codes = [
+        str(s.get("json")).strip()
+        for s in (doc.get("_meta") or {}).get("sources", [])
+        if isinstance(s, dict) and s.get("json")
+    ]
+
+    comp = build_compendium(force_refresh=False)
+    global _COMPENDIUM_CACHE
+    _COMPENDIUM_CACHE = comp
+    return {
+        "status": "uploaded",
+        "filename": out_name,
+        "addedSources": new_codes,
+        "counts": comp["meta"]["counts"],
+    }
+
+
+@app.delete("/api/homebrew/file/{filename}")
+def api_delete_homebrew_file(filename: str) -> dict[str, Any]:
+    from scripts.sync_5etools import build_compendium
+
+    target = (USER_HOMEBREW_DIR / filename).resolve()
+    if not str(target).startswith(str(USER_HOMEBREW_DIR.resolve())) or not target.is_file():
+        raise HTTPException(status_code=404, detail="Archivo Homebrew no encontrado")
+    target.unlink(missing_ok=True)
+
+    comp = build_compendium(force_refresh=False)
+    global _COMPENDIUM_CACHE
+    _COMPENDIUM_CACHE = comp
+    return {"status": "deleted", "filename": filename, "counts": comp["meta"]["counts"]}
 
 
 @app.get("/api/portraits")
@@ -471,6 +655,8 @@ def api_open_folder(payload: dict[str, Any] | None = None) -> dict[str, Any]:
         target = ROLL20_DIR
     elif req_target == "images":
         target = IMAGES_ROOT
+    elif req_target == "homebrew":
+        target = USER_HOMEBREW_DIR
     elif req_target == "root":
         target = CHARACTERS_ROOT
     else:

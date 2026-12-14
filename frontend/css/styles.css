@@ -480,12 +480,115 @@ button, input, select, textarea {
 }
 
 .pill-src {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 10px;
   font-weight: 700;
-  padding: 1px 6px;
+  padding: 2px 6px;
   border-radius: 4px;
   background: #232c42;
+  border: 1px solid rgba(158, 195, 255, 0.25);
   color: #9ec3ff;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pill-src.div-2024 {
+  background: rgba(212, 168, 83, 0.16);
+  border-color: rgba(212, 168, 83, 0.5);
+  color: #f6d58e;
+}
+
+.pill-src.div-2014 {
+  background: rgba(78, 161, 255, 0.15);
+  border-color: rgba(78, 161, 255, 0.45);
+  color: #93c8ff;
+}
+
+.pill-src.div-homebrew {
+  background: rgba(176, 108, 255, 0.18);
+  border-color: rgba(190, 130, 255, 0.52);
+  color: #debaff;
+}
+
+.pill-src .div-tag {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  opacity: 0.92;
+  padding-right: 4px;
+  border-right: 1px solid currentColor;
+}
+
+/* Segmented 2024 / 2014 / Homebrew Division Filter Bar */
+.division-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.div-chip {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+
+.div-chip:hover {
+  color: var(--text-main);
+  background: var(--bg-card-hover);
+}
+
+.div-chip.active[data-div-val="ALL"] {
+  background: rgba(200, 50, 60, 0.22);
+  border-color: var(--accent-crimson);
+  color: #fff;
+}
+
+.div-chip.active[data-div-val="2024"] {
+  background: rgba(212, 168, 83, 0.22);
+  border-color: var(--accent-gold);
+  color: #f6d58e;
+}
+
+.div-chip.active[data-div-val="2014"] {
+  background: rgba(78, 161, 255, 0.22);
+  border-color: #4ea1ff;
+  color: #a9d4ff;
+}
+
+.div-chip.active[data-div-val="homebrew"] {
+  background: rgba(176, 108, 255, 0.24);
+  border-color: #b57aff;
+  color: #e6ccff;
+}
+
+.sources-division-card {
+  border-left: 3px solid var(--border-strong);
+}
+
+.sources-division-card.div-card-2024 {
+  border-left-color: var(--accent-gold);
+}
+
+.sources-division-card.div-card-2014 {
+  border-left-color: #4ea1ff;
+}
+
+.sources-division-card.div-card-homebrew {
+  border-left-color: #b57aff;
 }
 
 /* Main Viewport */

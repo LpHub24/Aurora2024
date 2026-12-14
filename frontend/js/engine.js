@@ -420,6 +420,9 @@ export function createBlankCharacter() {
     speciesAncestry: "",
     speciesSkillChoices: [],
     humanBonusOriginFeatId: "skilled|xphb",
+    speciesBonusFeatId: "alert|phb",
+    asiOriginMode: "bg2024", // "bg2024" (+2/+1 or +1/+1/+1) | "racial2014" (2014/HB racial ability bonuses)
+    racialAsiChoices: {},
     languages: ["Common", "Elvish", "Draconic"],
 
     backgroundId: "soldier|xphb",
@@ -554,7 +557,7 @@ export function resolveWeaponMasteryProgression(cls) {
         byLevel.push(cur);
       }
     }
-  } else if (fallbackByName[cls.name]) {
+  } else if ((!cls.division || cls.division === "2024") && fallbackByName[cls.name]) {
     byLevel = [...fallbackByName[cls.name]];
   } else {
     const hasWmFeat = Object.values(cls.featuresByLevel || {}).some((arr) =>
@@ -704,6 +707,16 @@ export function buildOptionalFeatureGroups(cls, subclass, level) {
     MM: "Opciones de Metamagia (Metamagic)",
     "MV:B": "Maniobras de Combate (Battle Master)",
     AS: "Disparos Arcanos (Arcane Shots)",
+    "AS:V1-UA": "Disparos Arcanos (Arcane Shots)",
+    "AS:V2-UA": "Disparos Arcanos (Arcane Shots)",
+    AI: "Infusiones de Artífice (Artificer Infusions)",
+    PB: "Don del Pacto (Pact Boon 2014)",
+    "FS:F": "Estilo de Combate — Guerrero (2014)",
+    "FS:P": "Estilo de Combate — Paladín (2014)",
+    "FS:R": "Estilo de Combate — Explorador (2014)",
+    "FS:B": "Estilo de Combate — Espadachín (2014)",
+    RN: "Runas Gigantes (Rune Knight)",
+    ED: "Disciplinas Elementales (Monje 2014)",
   };
 
   const processList = (progList, sourceLabel) => {
@@ -719,10 +732,20 @@ export function buildOptionalFeatureGroups(cls, subclass, level) {
         maxCount = Number(prog[level - 1] || 0);
         const firstIdx = prog.findIndex((v) => Number(v) > 0);
         unlockLevel = firstIdx >= 0 ? firstIdx + 1 : 1;
-        progressionSummary = `Nv.1: ${prog[0]} · Nv.2: ${prog[1]} · Nv.5: ${prog[4]} · Nv.7: ${prog[6]} · Nv.9: ${prog[8]} · Nv.12: ${prog[11]} · Nv.15: ${prog[14]} · Nv.18: ${prog[17]}`;
+        const changes = [];
+        let prev = 0;
+        for (let i = 0; i < prog.length; i++) {
+          const val = Number(prog[i] || 0);
+          if (val !== prev && val > 0) {
+            changes.push(`Nv.${i + 1}: ${val}`);
+            prev = val;
+          }
+        }
+        progressionSummary = changes.join(" · ");
       } else if (prog && typeof prog === "object") {
         const thresholds = Object.entries(prog)
           .map(([lv, cnt]) => [Number(lv), Number(cnt)])
+          .filter(([lv]) => !Number.isNaN(lv))
           .sort((a, b) => a[0] - b[0]);
         unlockLevel = thresholds[0]?.[0] || 1;
         for (const [lv, cnt] of thresholds) {
@@ -770,6 +793,12 @@ export function checkOptionalFeaturePrereqs(opt, level, selectedIdsInGroup) {
  */
 export function buildClassSpecialMetadata(cls, level) {
   if (!cls) return { expertiseMax: 0, expertisePool: null, extraClassSkills: 0, orders: [] };
+  const is2024 = !cls.division || cls.division === "2024";
+  const hasFeatureNamed = (needle) =>
+    Object.entries(cls.featuresByLevel || {}).some(
+      ([lv, arr]) => Number(lv) <= level && (arr || []).some((f) => (f.name || "").toLowerCase() === needle)
+    );
+
   let expertiseMax = 0;
   let expertisePool = null; // null means any proficient skill
   let extraClassSkills = 0;
@@ -778,19 +807,25 @@ export function buildClassSpecialMetadata(cls, level) {
   if (cls.name === "Rogue") {
     expertiseMax = level >= 6 ? 4 : 2;
   } else if (cls.name === "Bard") {
-    expertiseMax = level >= 9 ? 4 : level >= 2 ? 2 : 0;
+    const expLvl1 = is2024 ? 2 : 3;
+    const expLvl2 = is2024 ? 9 : 10;
+    expertiseMax = level >= expLvl2 ? 4 : level >= expLvl1 ? 2 : 0;
   } else if (cls.name === "Ranger") {
-    expertiseMax = level >= 9 ? 3 : level >= 2 ? 1 : 0;
-  } else if (cls.name === "Wizard" && level >= 2) {
+    if (is2024) {
+      expertiseMax = level >= 9 ? 3 : level >= 2 ? 1 : 0;
+    } else if (hasFeatureNamed("deft explorer")) {
+      expertiseMax = 1;
+    }
+  } else if (cls.name === "Wizard" && is2024 && level >= 2) {
     expertiseMax = 1;
     expertisePool = ["arcana", "history", "investigation", "medicine", "nature", "religion"];
   }
 
-  if (cls.name === "Barbarian" && level >= 3) {
-    extraClassSkills = 1; // Primal Knowledge (Lv 3)
+  if (cls.name === "Barbarian" && level >= 3 && (is2024 || hasFeatureNamed("primal knowledge"))) {
+    extraClassSkills = 1;
   }
 
-  if (cls.name === "Cleric") {
+  if (cls.name === "Cleric" && is2024) {
     orders.push({
       key: "divineOrder",
       level: 1,
@@ -811,7 +846,7 @@ export function buildClassSpecialMetadata(cls, level) {
         ],
       });
     }
-  } else if (cls.name === "Druid") {
+  } else if (cls.name === "Druid" && is2024) {
     orders.push({
       key: "primalOrder",
       level: 1,
@@ -958,6 +993,13 @@ export function computeCharacterSheet(char, compendium) {
     const hf = byId(compendium.feats, char.humanBonusOriginFeatId);
     if (hf) rawActiveFeats.push({ feat: hf, sourceLabel: `Especie (${species.name})`, slotKey: "human-origin" });
   }
+  if (species?.grantsAnyFeat && char.speciesBonusFeatId) {
+    const sf = byId(compendium.feats, char.speciesBonusFeatId);
+    if (sf) {
+      const sfAsi = char.bonusFeatAsi?.[char.speciesBonusFeatId] || {};
+      rawActiveFeats.push({ feat: sf, sourceLabel: `Especie (${species.name})`, slotKey: "species-any", asi: sfAsi });
+    }
+  }
 
   // Fighting Style feats chosen in Step 2 (Class)
   for (const fsSlot of fsInfo.unlocked) {
@@ -1016,17 +1058,31 @@ export function computeCharacterSheet(char, compendium) {
     activeFeats.push(af);
   }
 
-  // Compute Ability Scores
+  // Compute Ability Scores (supports both 2024 Background/Tasha +2/+1 and 2014/HB Racial ASI)
   const hasEpicBoon = activeFeats.some((af) => af.feat.category === "EB") || level >= 19;
   const maxAbilityCap = hasEpicBoon ? 30 : 20;
+  const useRacial2014Asi =
+    char.asiOriginMode === "racial2014" && Boolean(species?.racialAsi?.summary);
 
   const scores = {};
   const breakdown = {};
   for (const ab of ABILITIES) {
     const k = ab.key;
     const base = Number(char.baseAbilities?.[k] ?? 10);
-    const bgBonus = Number(char.bgAsiBonuses?.[k] ?? 0);
+    let bgBonus = 0;
+    if (useRacial2014Asi) {
+      bgBonus += Number(species?.racialAsi?.fixed?.[k] ?? 0);
+      bgBonus += Number(char.racialAsiChoices?.[k] ?? 0);
+    } else {
+      bgBonus = Number(char.bgAsiBonuses?.[k] ?? 0);
+    }
     let asiFeatBonus = 0;
+
+    if (species?.grantsAnyFeat && char.speciesBonusFeatId) {
+      const spf = byId(compendium.feats, char.speciesBonusFeatId);
+      if (spf?.asiFixed?.[k]) asiFeatBonus += Number(spf.asiFixed[k]);
+      asiFeatBonus += Number(char.bonusFeatAsi?.[char.speciesBonusFeatId]?.[k] ?? 0);
+    }
 
     for (const sdef of slotDefs) {
       const ch = char.featSlots?.[sdef.slotKey];
@@ -1330,12 +1386,16 @@ export function computeCharacterSheet(char, compendium) {
   // Armor Class calculation
   const equippedArmor = resolvedInventory.find((i) => i.equipped && i.item.isArmor);
   const equippedShield = resolvedInventory.find((i) => i.equipped && i.item.isShield);
-  const hasDefenseStyle = activeFeats.some((af) => af.feat.name === "Defense");
+  const hasDefenseStyle =
+    activeFeats.some((af) => af.feat.name === "Defense") ||
+    allActiveOptionalFeatures.some((x) => x.opt.name === "Defense");
   const hasMediumArmorMaster = activeFeats.some((af) => af.feat.name === "Medium Armor Master");
   const infernalBulwarkEntry = activeFeats.find((af) => af.feat.name === "Infernal Bulwark");
-  const hasArmorOfShadows = allActiveOptionalFeatures.some((x) => x.opt.id === "armor of shadows|xphb");
-  const hasPactOfTheBlade = allActiveOptionalFeatures.some((x) => x.opt.id === "pact of the blade|xphb");
-  const isWarforged = species?.name === "Warforged";
+  const hasArmorOfShadows = allActiveOptionalFeatures.some((x) => x.opt.name === "Armor of Shadows");
+  const hasPactOfTheBlade =
+    allActiveOptionalFeatures.some((x) => x.opt.name === "Pact of the Blade") ||
+    subclass?.shortName === "Hexblade";
+  const isWarforged = (species?.name || "").startsWith("Warforged");
 
   let ac = 10 + breakdown.dex.mod;
   let acFormula = "10 + DES";
@@ -1553,8 +1613,12 @@ export function computeCharacterSheet(char, compendium) {
   };
 
   // Equipped Weapon Attacks
-  const hasDueling = activeFeats.some((af) => af.feat.name === "Dueling");
-  const hasArchery = activeFeats.some((af) => af.feat.name === "Archery");
+  const hasDueling =
+    activeFeats.some((af) => af.feat.name === "Dueling") ||
+    allActiveOptionalFeatures.some((x) => x.opt.name === "Dueling");
+  const hasArchery =
+    activeFeats.some((af) => af.feat.name === "Archery") ||
+    allActiveOptionalFeatures.some((x) => x.opt.name === "Archery");
   const meleeEquippedWeapons = resolvedInventory.filter((i) => i.equipped && i.item.isWeapon && !i.item.isRanged);
 
   const attacks = resolvedInventory
@@ -1609,17 +1673,26 @@ export function computeCharacterSheet(char, compendium) {
     const spMod = breakdown[spellAbility]?.mod ?? 0;
     const cantripArr = cls?.cantripProgression || subclass?.cantripProgression || [];
     const prepArr = cls?.preparedSpellsProgression || subclass?.preparedSpellsProgression || [];
+    const prepFormula = cls?.preparedSpellsFormula || subclass?.preparedSpellsFormula || "";
     let maxCantrips = cantripArr[level - 1] || 0;
     if (cls?.name === "Cleric" && divineOrder === "Thaumaturge") maxCantrips += 1;
     if (cls?.name === "Druid" && primalOrder === "Magus") maxCantrips += 1;
-    const maxPrepared = prepArr[level - 1] || 0;
+
+    let maxPrepared = prepArr[level - 1] || 0;
+    if (!maxPrepared && prepFormula) {
+      const halfMatch = String(prepFormula).includes("/ 2");
+      const lvlBase = halfMatch ? Math.floor(level / 2) : level;
+      maxPrepared = Math.max(1, lvlBase + spMod);
+    }
 
     let slots = [];
     let pact = null;
-    if (cls?.pactSlots) {
-      pact = cls.pactSlots[level - 1];
-    } else if (cls?.spellSlots) {
-      slots = cls.spellSlots[level - 1] || [];
+    if (cls?.pactSlots || subclass?.pactSlots) {
+      const pArr = cls?.pactSlots || subclass?.pactSlots;
+      pact = pArr[level - 1];
+    } else if (cls?.spellSlots || subclass?.spellSlots) {
+      const sArr = cls?.spellSlots || subclass?.spellSlots;
+      slots = sArr[level - 1] || [];
     } else if (casterProg === "1/3") {
       const thirdTable = [
         [0, 0, 0, 0], [0, 0, 0, 0], [2, 0, 0, 0], [3, 0, 0, 0], [3, 0, 0, 0],
@@ -1646,8 +1719,8 @@ export function computeCharacterSheet(char, compendium) {
       slots,
       pact,
       spellListClass:
-        subclass?.name === "Eldritch Knight" || subclass?.name === "Arcane Trickster"
-          ? "Wizard"
+        subclass?.name === "Eldritch Knight" || subclass?.name === "Arcane Trickster" || subclass?.shortName === "Profane Soul"
+          ? (subclass?.shortName === "Profane Soul" ? "Warlock" : "Wizard")
           : cls?.name || "",
     };
   }

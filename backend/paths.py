@@ -19,6 +19,7 @@ else:
 
 # Writable user directories always live alongside the executable / project root
 USER_DATA_DIR: Path = APP_DIR / "data"
+USER_HOMEBREW_DIR: Path = USER_DATA_DIR / "homebrew"
 CHARACTERS_ROOT: Path = APP_DIR / "characters"
 
 # Bundled read-only or external assets (prefer external next to .exe if present, else bundled _MEIPASS)

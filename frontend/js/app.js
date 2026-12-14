@@ -62,7 +62,71 @@ const state = {
   itemRarityFilter: "ALL",
   previewItemId: "greatsword|xphb",
   portraitCategoryFilter: "portraits",
+
+  // Content Edition / Division Filters ("ALL" | "2024" | "2014" | "homebrew")
+  divisionFilters: {
+    origins: "ALL",
+    class: "ALL",
+    opt: "ALL",
+    feats: "ALL",
+    spells: "ALL",
+    items: "ALL",
+    sources: "ALL",
+  },
+  sourcesSearch: "",
 };
+
+const SOURCE_DIVISION_MAP = new Map();
+
+function getEntityDivision(entityOrSrc, explicitDiv = "") {
+  if (explicitDiv) return explicitDiv;
+  if (entityOrSrc && typeof entityOrSrc === "object") {
+    if (entityOrSrc.division) return entityOrSrc.division;
+    return SOURCE_DIVISION_MAP.get(entityOrSrc.source) || "2024";
+  }
+  return SOURCE_DIVISION_MAP.get(String(entityOrSrc || "")) || "2024";
+}
+
+function renderSourceBadge(source, division = "") {
+  const div = getEntityDivision(source, division);
+  const tagLabel = div === "homebrew" ? "HB" : div === "2014" ? "2014" : "2024";
+  return `<span class="pill-src div-${escapeHtml(div)}" title="División: ${tagLabel === "HB" ? "Homebrew" : `Oficial ${tagLabel}`} · Fuente: ${escapeHtml(source)}"><span class="div-tag">${tagLabel}</span>${escapeHtml(source)}</span>`;
+}
+
+function matchesDivision(entity, scope) {
+  const activeDiv = state.divisionFilters?.[scope] || "ALL";
+  if (activeDiv === "ALL") return true;
+  return getEntityDivision(entity) === activeDiv;
+}
+
+function renderDivisionFilterBar(scope, pool) {
+  const active = state.divisionFilters?.[scope] || "ALL";
+  const counts = { ALL: 0, "2024": 0, "2014": 0, homebrew: 0 };
+  for (const item of pool || []) {
+    counts.ALL++;
+    const d = getEntityDivision(item);
+    if (counts[d] !== undefined) counts[d]++;
+  }
+  const chips = [
+    { val: "ALL", label: `Todas (${counts.ALL})` },
+    { val: "2024", label: `2024 (${counts["2024"]})` },
+    { val: "2014", label: `2014 (${counts["2014"]})` },
+    { val: "homebrew", label: `Homebrew (${counts.homebrew})` },
+  ];
+  return `
+    <div class="division-filter-bar" role="group" aria-label="Filtrar por edición o división">
+      ${chips
+        .map(
+          (ch) =>
+            `<button type="button" class="div-chip ${active === ch.val ? "active" : ""}" data-div-scope="${escapeHtml(scope)}" data-div-val="${ch.val}">${ch.label}</button>`
+        )
+        .join("")}
+    </div>`;
+}
+
+function persistEnabledSources() {
+  localStorage.setItem("aurora2024_sources_v3", JSON.stringify([...state.enabledSources]));
+}
 
 // --- Toast helper ---
 function showToast(msg) {
@@ -315,7 +379,7 @@ function filteredCompendium() {
         const filteredFeaturesByLevel = {};
         for (const [lv, arr] of Object.entries(c.featuresByLevel || {})) {
           filteredFeaturesByLevel[lv] = (arr || [])
-            .filter((f) => ok(f.source) || (c.source !== "XPHB" && f.source === "XPHB"))
+            .filter((f) => ok(f.source) || f.source === c.source)
             .map((f) => ({
               ...f,
               entries: filterEntryRefsBySource(f.entries, ok),
@@ -331,7 +395,7 @@ function filteredCompendium() {
             .map((sc) => ({
               ...sc,
               features: (sc.features || [])
-                .filter((sf) => ok(sf.source) || (sc.source !== "XPHB" && sf.source === "XPHB"))
+                .filter((sf) => ok(sf.source) || sf.source === sc.source || sf.source === c.source)
                 .map((sf) => ({
                   ...sf,
                   entries: filterEntryRefsBySource(sf.entries, ok),
@@ -366,17 +430,37 @@ async function init() {
       fetch("/api/portraits"),
     ]);
     state.compendium = await compRes.json();
+    SOURCE_DIVISION_MAP.clear();
+    for (const s of state.compendium.sources || []) {
+      SOURCE_DIVISION_MAP.set(s.id, s.division || "2024");
+    }
     const charsData = await charsRes.json();
     state.savedCharacters = charsData.characters || [];
     const portData = await portRes.json();
     state.portraits = portData.portraits || [];
 
-    // Restore enabled sources from localStorage or defaults
-    const savedSrc = localStorage.getItem("aurora2024_sources_v2");
-    if (savedSrc) {
+    // Restore enabled sources from localStorage v3 (or migrate from v2 while unlocking new 2014 & Homebrew defaults)
+    const savedSrcV3 = localStorage.getItem("aurora2024_sources_v3");
+    if (savedSrcV3) {
       try {
-        JSON.parse(savedSrc).forEach((s) => state.enabledSources.add(s));
+        JSON.parse(savedSrcV3).forEach((s) => state.enabledSources.add(s));
       } catch (_) {}
+    } else {
+      const legacyV2Raw = localStorage.getItem("aurora2024_sources_v2");
+      let legacyV2Set = null;
+      if (legacyV2Raw) {
+        try {
+          legacyV2Set = new Set(JSON.parse(legacyV2Raw));
+        } catch (_) {}
+      }
+      for (const s of state.compendium.sources || []) {
+        if (s.division === "2024" && legacyV2Set) {
+          if (legacyV2Set.has(s.id)) state.enabledSources.add(s.id);
+        } else if (s.defaultEnabled) {
+          state.enabledSources.add(s.id);
+        }
+      }
+      persistEnabledSources();
     }
     if (state.enabledSources.size === 0) {
       for (const s of state.compendium.sources || []) {
@@ -674,13 +758,19 @@ function renderHomeView(vp) {
 
     <div class="panel-card">
       <div class="panel-header">
-        <h3 class="panel-title">Compendio Local 5e.tools (Edición 2024)</h3>
+        <h3 class="panel-title">Compendio Multi-Edición 5e.tools (2024 · 2014 · Homebrew)</h3>
+        <div class="filter-bar">
+          ${renderSourceBadge("Oficial", "2024")}
+          ${renderSourceBadge("Clásico", "2014")}
+          ${renderSourceBadge("Comunidad", "homebrew")}
+        </div>
       </div>
       <div class="filter-bar">
-        <span class="pill pill-gold">${counts.species || 0} Especies</span>
+        <span class="pill pill-gold">${counts.species || 0} Especies y Subrazas</span>
         <span class="pill pill-gold">${counts.backgrounds || 0} Trasfondos</span>
         <span class="pill pill-gold">${counts.classes || 0} Clases (${counts.subclasses || 0} Subclases)</span>
         <span class="pill pill-gold">${counts.feats || 0} Dotes</span>
+        <span class="pill pill-gold">${counts.optionalFeatures || 0} Opciones de Clase</span>
         <span class="pill pill-gold">${counts.items || 0} Objetos y Armas</span>
         <span class="pill pill-gold">${counts.spells || 0} Conjuros</span>
       </div>
@@ -720,20 +810,199 @@ function renderHomeView(vp) {
 }
 
 // ============================================================================
-// SOURCES VIEW: 5e.tools Book Filter & Live Re-Sync
+// SOURCES VIEW: 3-Division Manager (2024 Official · 2014 Official · Homebrew)
 // ============================================================================
+function refreshSourceMapFromCompendium() {
+  SOURCE_DIVISION_MAP.clear();
+  for (const s of state.compendium?.sources || []) {
+    SOURCE_DIVISION_MAP.set(s.id, s.division || "2024");
+  }
+}
+
+async function openHomebrewRepoDialog() {
+  const dlg = document.getElementById("hb-catalog-dialog");
+  const searchInp = document.getElementById("hb-repo-search");
+  const propSel = document.getElementById("hb-repo-prop");
+  const resultsEl = document.getElementById("hb-repo-results");
+  if (!dlg || !resultsEl) return;
+
+  dlg.showModal();
+  const runSearch = async () => {
+    const q = searchInp?.value || "";
+    const prop = propSel?.value || "all";
+    resultsEl.innerHTML = `<div style="color:var(--text-muted);padding:12px;">Consultando índice Homebrew de 5e.tools...</div>`;
+    try {
+      const res = await fetch(`/api/homebrew/catalog?q=${encodeURIComponent(q)}&prop=${encodeURIComponent(prop)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!data.results?.length) {
+        resultsEl.innerHTML = `<div style="color:var(--text-muted);padding:12px;">No se encontraron paquetes Homebrew para esa búsqueda.</div>`;
+        return;
+      }
+      resultsEl.innerHTML = `
+        <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:4px;">
+          Mostrando ${data.results.length} de ${data.totalCatalog} paquetes Homebrew de jugador disponibles en 5e.tools:
+        </div>
+        ${data.results
+          .map(
+            (item) => `
+          <div class="list-row" style="cursor:default;">
+            <div>
+              <div class="list-row-title">
+                ${escapeHtml(item.title)}
+                ${item.author ? `<span style="font-weight:400;color:var(--text-muted);"> — ${escapeHtml(item.author)}</span>` : ""}
+                ${item.abbrev ? renderSourceBadge(item.abbrev, "homebrew") : ""}
+              </div>
+              <div class="list-row-sub">
+                Edición: <strong>${escapeHtml(item.editionHint)}</strong> · Incluye: ${escapeHtml(item.contents.join(", "))}
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn btn-sm ${item.installed ? "btn-gold" : "btn-crimson"}"
+              data-install-hb="${escapeHtml(item.relPath)}"
+              ${item.installed ? "disabled" : ""}
+            >
+              ${item.installed ? "✓ Instalado" : "+ Instalar"}
+            </button>
+          </div>`
+          )
+          .join("")}`;
+
+      resultsEl.querySelectorAll("[data-install-hb]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const relPath = btn.dataset.installHb;
+          btn.disabled = true;
+          btn.textContent = "Descargando...";
+          try {
+            const instRes = await fetch("/api/homebrew/install", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ relPath }),
+            });
+            if (!instRes.ok) throw new Error(await instRes.text());
+            const instData = await instRes.json();
+            const cRes = await fetch("/api/compendium");
+            state.compendium = await cRes.json();
+            refreshSourceMapFromCompendium();
+            (instData.addedSources || []).forEach((code) => state.enabledSources.add(code));
+            persistEnabledSources();
+            btn.className = "btn btn-sm btn-gold";
+            btn.textContent = "✓ Instalado";
+            showToast(`Homebrew instalado: ${(instData.addedSources || [instData.filename]).join(", ")}`);
+            renderAll();
+          } catch (err) {
+            btn.disabled = false;
+            btn.textContent = "+ Instalar";
+            showToast("Error instalando Homebrew: " + err.message);
+          }
+        });
+      });
+    } catch (err) {
+      resultsEl.innerHTML = `<div style="color:#ff8088;padding:12px;">No se pudo conectar al repositorio online: ${escapeHtml(err.message)}</div>`;
+    }
+  };
+
+  if (!dlg.dataset.bound) {
+    dlg.dataset.bound = "1";
+    let timer = null;
+    searchInp?.addEventListener("input", () => {
+      clearTimeout(timer);
+      timer = setTimeout(runSearch, 240);
+    });
+    propSel?.addEventListener("change", runSearch);
+  }
+  runSearch();
+}
+
 function renderSourcesView(vp) {
-  const sourcesRows = (state.compendium.sources || [])
-    .map((s) => {
-      const checked = state.enabledSources.has(s.id) ? "checked" : "";
-      return `
-        <label class="list-row" style="cursor:pointer;">
-          <div>
-            <div class="list-row-title">${escapeHtml(s.name)} <span class="pill-src">${escapeHtml(s.id)}</span></div>
-            <div class="list-row-sub">${escapeHtml(s.group)} · Publicado: ${escapeHtml(s.published || "")}</div>
+  const allSources = state.compendium.sources || [];
+  const sq = (state.sourcesSearch || "").trim().toLowerCase();
+  const activeDivFilter = state.divisionFilters.sources || "ALL";
+
+  const divisionsMeta = [
+    {
+      key: "2024",
+      title: "División 1 · Contenido Oficial D&D 2024 (5.5e)",
+      subtitle: "Manuales Core 2024 (XPHB, XDMG), Suplementos 2025–2026 y D&D Beyond Drops.",
+      cardClass: "div-card-2024",
+    },
+    {
+      key: "2014",
+      title: "División 2 · Contenido Oficial D&D 2014 (5e Clásico)",
+      subtitle: "PHB 2014, Xanathar (XGE), Tasha (TCE), Fizban (FTD), Eberron (ERLW), Wildemount, Escenarios y Aventuras.",
+      cardClass: "div-card-2014",
+    },
+    {
+      key: "homebrew",
+      title: "División 3 · Contenido Homebrew y Terceros (5e.tools & Personalizado)",
+      subtitle: "Clases, subclases, razas, dotes, conjuros y objetos de la comunidad 5e.tools o archivos .json propios.",
+      cardClass: "div-card-homebrew",
+    },
+  ];
+
+  const renderSourceRow = (s) => {
+    const checked = state.enabledSources.has(s.id) ? "checked" : "";
+    const delBtn = s.isCustomFile && s.filename
+      ? `<button type="button" class="btn btn-danger btn-sm" data-del-hb-file="${escapeHtml(s.filename)}" title="Desinstalar archivo Homebrew">&times;</button>`
+      : "";
+    return `
+      <div class="list-row" style="cursor:default;">
+        <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;cursor:pointer;min-width:0;">
+          <div style="min-width:0;">
+            <div class="list-row-title">${escapeHtml(s.name)} ${renderSourceBadge(s.id, s.division)}</div>
+            <div class="list-row-sub">${escapeHtml(s.group)} · ${escapeHtml(s.published || "")}</div>
           </div>
-          <input type="checkbox" data-toggle-source="${escapeHtml(s.id)}" ${checked} style="width:18px;height:18px;" />
-        </label>`;
+          <input type="checkbox" data-toggle-source="${escapeHtml(s.id)}" ${checked} style="width:18px;height:18px;flex-shrink:0;" />
+        </label>
+        ${delBtn}
+      </div>`;
+  };
+
+  const sectionsHtml = divisionsMeta
+    .filter((dm) => activeDivFilter === "ALL" || activeDivFilter === dm.key)
+    .map((dm) => {
+      const divSources = allSources.filter((s) => (s.division || "2024") === dm.key);
+      const visibleSources = divSources.filter(
+        (s) =>
+          !sq ||
+          s.name.toLowerCase().includes(sq) ||
+          s.id.toLowerCase().includes(sq) ||
+          (s.group || "").toLowerCase().includes(sq)
+      );
+      const enabledCount = divSources.filter((s) => state.enabledSources.has(s.id)).length;
+
+      const extraControls =
+        dm.key === "homebrew"
+          ? `
+            <label class="btn btn-gold btn-sm" style="cursor:pointer;">
+              📤 Subir Homebrew (.json)
+              <input type="file" id="hb-upload-input" accept=".json,application/json" hidden />
+            </label>
+            <button type="button" class="btn btn-crimson btn-sm" id="btn-open-hb-repo">🌐 Repositorio 5e.tools Online</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-open-hb-folder">📁 Carpeta Homebrew</button>
+          `
+          : dm.key === "2014"
+          ? `<button type="button" class="btn btn-ghost btn-sm" data-bulk-div="2014-defaults">Solo Libros Principales 2014</button>`
+          : "";
+
+      return `
+        <div class="panel-card sources-division-card ${dm.cardClass}">
+          <div class="panel-header">
+            <div>
+              <h3 class="panel-title">${escapeHtml(dm.title)} — <span style="color:#fff;">${enabledCount}/${divSources.length}</span> activas</h3>
+              <div style="font-size:12px;color:var(--text-muted);">${escapeHtml(dm.subtitle)}</div>
+            </div>
+            <div class="filter-bar">
+              ${extraControls}
+              <button type="button" class="btn btn-ghost btn-sm" data-bulk-div="${dm.key}" data-bulk-mode="on">✓ Activar Todo</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-bulk-div="${dm.key}" data-bulk-mode="off">Desactivar Todo</button>
+            </div>
+          </div>
+          <div class="sources-grid">
+            ${visibleSources.length ? visibleSources.map(renderSourceRow).join("") : `<div style="color:var(--text-muted);font-size:12.5px;">Sin resultados para "${escapeHtml(state.sourcesSearch)}" en esta división.</div>`}
+          </div>
+        </div>`;
     })
     .join("");
 
@@ -741,16 +1010,31 @@ function renderSourcesView(vp) {
     <div class="panel-card">
       <div class="panel-header">
         <div>
-          <h2 class="panel-title">Gestor de Fuentes 2024 (5e.tools)</h2>
-          <div style="font-size:12px;color:var(--text-muted);">Activa o desactiva suplementos de D&amp;D 5.5e / 2024 exactamente como en Aurora.</div>
+          <h2 class="panel-title">Gestor de Fuentes y Ediciones 5e.tools (2024 · 2014 · Homebrew)</h2>
+          <div style="font-size:12px;color:var(--text-muted);">
+            Filtra y combina libremente libros oficiales de 2024, manuales clásicos de 2014 y paquetes Homebrew.
+          </div>
         </div>
-        <button type="button" class="btn btn-gold" id="btn-resync-5etools">Sincronizar con 5e.tools</button>
+        <button type="button" class="btn btn-gold" id="btn-resync-5etools">🔄 Sincronizar con 5e.tools</button>
       </div>
-      <div class="sources-grid">
-        ${sourcesRows}
+      <div class="toolbar-split">
+        ${renderDivisionFilterBar("sources", allSources)}
+        <input type="search" id="sources-search-input" class="input-search" placeholder="Buscar fuente (PHB, Tasha, Xanathar, Tal'Dorei, Blood Hunter...)" value="${escapeHtml(state.sourcesSearch)}" />
       </div>
     </div>
+    ${sectionsHtml}
   `;
+
+  vp.querySelector("#sources-search-input")?.addEventListener("input", (e) => {
+    state.sourcesSearch = e.target.value;
+    const caret = e.target.selectionStart;
+    renderMainViewport();
+    const inp = document.getElementById("sources-search-input");
+    if (inp) {
+      inp.focus();
+      inp.setSelectionRange(caret, caret);
+    }
+  });
 
   vp.querySelectorAll("[data-toggle-source]").forEach((cb) => {
     cb.addEventListener("change", () => {
@@ -758,25 +1042,110 @@ function renderSourcesView(vp) {
       if (cb.checked) state.enabledSources.add(id);
       else if (state.enabledSources.size > 1) state.enabledSources.delete(id);
       else cb.checked = true;
-      localStorage.setItem("aurora2024_sources_v2", JSON.stringify([...state.enabledSources]));
+      persistEnabledSources();
       renderAll();
+    });
+  });
+
+  vp.querySelectorAll("[data-bulk-div]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetDiv = btn.dataset.bulkDiv;
+      const mode = btn.dataset.bulkMode;
+      if (targetDiv === "2014-defaults") {
+        for (const s of allSources) {
+          if (s.division === "2014") {
+            if (s.defaultEnabled) state.enabledSources.add(s.id);
+            else state.enabledSources.delete(s.id);
+          }
+        }
+      } else {
+        for (const s of allSources) {
+          if ((s.division || "2024") === targetDiv) {
+            if (mode === "on") {
+              if (targetDiv === "2024" && (s.id === "WoW" || s.id === "ICC")) continue;
+              state.enabledSources.add(s.id);
+            } else {
+              state.enabledSources.delete(s.id);
+            }
+          }
+        }
+      }
+      if (state.enabledSources.size === 0 && allSources[0]) {
+        state.enabledSources.add("XPHB");
+      }
+      persistEnabledSources();
+      renderAll();
+    });
+  });
+
+  vp.querySelector("#btn-open-hb-repo")?.addEventListener("click", openHomebrewRepoDialog);
+  vp.querySelector("#btn-open-hb-folder")?.addEventListener("click", async () => {
+    await fetch("/api/open-folder", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target: "homebrew" }),
+    });
+  });
+
+  vp.querySelector("#hb-upload-input")?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    showToast(`Importando Homebrew ${file.name}...`);
+    try {
+      const res = await fetch("/api/homebrew/upload", { method: "POST", body: fd });
+      if (!res.ok) throw new Error(await res.text());
+      const upData = await res.json();
+      const cRes = await fetch("/api/compendium");
+      state.compendium = await cRes.json();
+      refreshSourceMapFromCompendium();
+      (upData.addedSources || []).forEach((code) => state.enabledSources.add(code));
+      persistEnabledSources();
+      showToast(`Homebrew importado: ${(upData.addedSources || [upData.filename]).join(", ")}`);
+      renderAll();
+    } catch (err) {
+      showToast("Error al importar Homebrew: " + err.message);
+    }
+  });
+
+  vp.querySelectorAll("[data-del-hb-file]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const fn = btn.dataset.delHbFile;
+      if (!fn) return;
+      try {
+        const res = await fetch(`/api/homebrew/file/${encodeURIComponent(fn)}`, { method: "DELETE" });
+        if (!res.ok) throw new Error(await res.text());
+        const cRes = await fetch("/api/compendium");
+        state.compendium = await cRes.json();
+        refreshSourceMapFromCompendium();
+        showToast(`Paquete Homebrew desinstalado: ${fn}`);
+        renderAll();
+      } catch (err) {
+        showToast("Error al eliminar Homebrew: " + err.message);
+      }
     });
   });
 
   vp.querySelector("#btn-resync-5etools")?.addEventListener("click", async (e) => {
     const btn = e.currentTarget;
     btn.disabled = true;
-    btn.textContent = "Sincronizando desde GitHub 5e.tools...";
+    btn.textContent = "Sincronizando con 5e.tools...";
     try {
-      await fetch("/api/sync", { method: "POST" });
+      await fetch("/api/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ forceRefresh: false }),
+      });
       const res = await fetch("/api/compendium");
       state.compendium = await res.json();
-      showToast("Compendio 2024 actualizado correctamente desde 5e.tools");
+      refreshSourceMapFromCompendium();
+      showToast("Compendio 2024 + 2014 + Homebrew sincronizado correctamente");
       renderAll();
     } catch (err) {
       showToast("Error al sincronizar: " + err.message);
       btn.disabled = false;
-      btn.textContent = "Sincronizar con 5e.tools";
+      btn.textContent = "🔄 Sincronizar con 5e.tools";
     }
   });
 }
@@ -789,15 +1158,17 @@ function renderOriginsStep(vp) {
   const isSpecies = state.originMode === "species";
   const q = state.originSearch.trim().toLowerCase();
 
-  const items = isSpecies
-    ? comp.species.filter((s) => !q || s.name.toLowerCase().includes(q) || s.source.toLowerCase().includes(q))
-    : comp.backgrounds.filter((b) => !q || b.name.toLowerCase().includes(q) || b.source.toLowerCase().includes(q));
+  const basePool = isSpecies ? comp.species : comp.backgrounds;
+  const searchPool = basePool.filter(
+    (x) => !q || x.name.toLowerCase().includes(q) || x.source.toLowerCase().includes(q)
+  );
+  const items = searchPool.filter((x) => matchesDivision(x, "origins"));
 
   const previewId = isSpecies ? state.previewSpeciesId : state.previewBgId;
   const activeChosenId = isSpecies ? state.character.speciesId : state.character.backgroundId;
   const previewObj =
     items.find((x) => x.id === previewId) ||
-    (isSpecies ? comp.species : comp.backgrounds).find((x) => x.id === previewId) ||
+    basePool.find((x) => x.id === previewId) ||
     items[0];
 
   const listHtml = items
@@ -805,15 +1176,15 @@ function renderOriginsStep(vp) {
       const isPreview = previewObj?.id === it.id;
       const isChosen = activeChosenId === it.id;
       const subText = isSpecies
-        ? `Vel. ${it.speed} ft · Tam. ${(it.sizes || ["M"]).join("/")} ${it.darkvision ? `· Visión Osc. ${it.darkvision} ft` : ""}`
-        : `Hab: ${(it.skills || []).join(", ") || "Varias"} · Caract: ${(it.allowedAbilities || []).map((a) => a.toUpperCase()).join("/")}`;
+        ? `Vel. ${it.speed} ft · Tam. ${(it.sizes || ["M"]).join("/")}${it.darkvision ? ` · Visión Osc. ${it.darkvision} ft` : ""}${it.racialAsi?.summary ? ` · ASI: ${it.racialAsi.summary}` : ""}`
+        : `Hab: ${(it.skills || []).join(", ") || "Varias"}${it.has2024Asi ? ` · Caract: ${(it.allowedAbilities || []).map((a) => a.toUpperCase()).join("/")}` : " · Trasfondo Clásico"}`;
       return `
         <button type="button" class="list-row ${isPreview ? "selected" : ""}" data-preview-origin="${escapeHtml(it.id)}">
           <div>
             <div class="list-row-title">${isChosen ? "★ " : ""}${escapeHtml(it.name)}</div>
             <div class="list-row-sub">${escapeHtml(subText)}</div>
           </div>
-          <span class="pill-src">${escapeHtml(it.source)}</span>
+          ${renderSourceBadge(it.source, it.division)}
         </button>`;
     })
     .join("");
@@ -828,14 +1199,24 @@ function renderOriginsStep(vp) {
           `<option value="${escapeHtml(f.id)}" ${state.character.humanBonusOriginFeatId === f.id ? "selected" : ""}>${escapeHtml(f.name)} (${f.source})</option>`
       )
       .join("");
+    const anyFeatsOptions = previewObj.grantsAnyFeat
+      ? comp.feats
+          .filter((f) => ["G", "O", "PPact", "D"].includes(f.category))
+          .map(
+            (f) =>
+              `<option value="${escapeHtml(f.id)}" ${state.character.speciesBonusFeatId === f.id ? "selected" : ""}>[${(f.division || "2024").toUpperCase()}] ${escapeHtml(f.name)} (${f.source})</option>`
+          )
+          .join("")
+      : "";
 
     detailHtml = `
       <div class="panel-header">
         <div>
-          <h2 class="panel-title" style="font-size:20px;">${escapeHtml(previewObj.name)} <span class="pill-src">${escapeHtml(previewObj.source)}</span></h2>
+          <h2 class="panel-title" style="font-size:20px;">${escapeHtml(previewObj.name)} ${renderSourceBadge(previewObj.source, previewObj.division)}</h2>
           <div style="font-size:12.5px;color:var(--text-muted);">
             Tipo: ${(previewObj.creatureTypes || ["humanoid"]).join(", ")} · Velocidad: ${previewObj.speed} ft · Tamaño: ${(previewObj.sizes || ["M"]).join(" o ")}
             ${previewObj.darkvision ? ` · Visión en la Oscuridad: ${previewObj.darkvision} ft` : ""}
+            ${previewObj.racialAsi?.summary ? ` · <strong>Bono Racial 2014: ${escapeHtml(previewObj.racialAsi.summary)}</strong>` : ""}
           </div>
         </div>
         <button type="button" class="btn ${isChosen ? "btn-gold" : "btn-crimson"}" id="btn-select-species">
@@ -883,14 +1264,23 @@ function renderOriginsStep(vp) {
               previewObj.grantsOriginFeat
                 ? `
               <div>
-                <label style="font-size:12px;color:var(--text-muted);">Dote de Origen Versátil (Humano)</label>
+                <label style="font-size:12px;color:var(--text-muted);">Dote de Origen Versátil (Humano 2024)</label>
                 <select id="sel-human-feat" class="input-select">${originFeatsOptions}</select>
+              </div>`
+                : ""
+            }
+            ${
+              previewObj.grantsAnyFeat
+                ? `
+              <div>
+                <label style="font-size:12px;color:var(--text-muted);">Dote Inicial Libre (${escapeHtml(previewObj.name)})</label>
+                <select id="sel-species-any-feat" class="input-select">${anyFeatsOptions}</select>
               </div>`
                 : ""
             }
           </div>
           <div style="margin-top:10px;">
-            <label style="font-size:12px;color:var(--text-muted);">Idiomas Conocidos (Estándar 2024: Común + 2 idiomas)</label>
+            <label style="font-size:12px;color:var(--text-muted);">Idiomas Conocidos</label>
             <div class="filter-bar" style="margin-top:5px;">
               ${COMMON_LANGUAGES_2024.map((lang) => {
                 const active = (state.character.languages || []).includes(lang);
@@ -900,6 +1290,7 @@ function renderOriginsStep(vp) {
           </div>
           ${renderNestedSubChoiceBox("species", comp, state.sheet)}
           ${previewObj.grantsOriginFeat ? renderNestedSubChoiceBox("feat:human-origin", comp, state.sheet) : ""}
+          ${previewObj.grantsAnyFeat ? renderNestedSubChoiceBox("feat:species-any", comp, state.sheet) : ""}
         </div>`
           : ""
       }
@@ -939,10 +1330,10 @@ function renderOriginsStep(vp) {
     detailHtml = `
       <div class="panel-header">
         <div>
-          <h2 class="panel-title" style="font-size:20px;">${escapeHtml(previewObj.name)} <span class="pill-src">${escapeHtml(previewObj.source)}</span></h2>
+          <h2 class="panel-title" style="font-size:20px;">${escapeHtml(previewObj.name)} ${renderSourceBadge(previewObj.source, previewObj.division)}</h2>
           <div style="font-size:12.5px;color:var(--text-muted);">
-            Características sugeridas: <strong>${(previewObj.allowedAbilities || []).map((a) => a.toUpperCase()).join(", ")}</strong> ·
-            Habilidades: <strong>${(previewObj.skills || []).join(", ")}</strong>
+            ${previewObj.has2024Asi ? `Características sugeridas (2024): <strong>${(previewObj.allowedAbilities || []).map((a) => a.toUpperCase()).join(", ")}</strong> · ` : "Edición Clásica / Homebrew · "}
+            Habilidades: <strong>${(previewObj.skills || []).join(", ") || "Ver rasgo"}</strong>
           </div>
         </div>
         <button type="button" class="btn ${isChosen ? "btn-gold" : "btn-crimson"}" id="btn-select-bg">
@@ -952,7 +1343,7 @@ function renderOriginsStep(vp) {
 
       <div class="panel-card" style="background:var(--bg-card);">
         <div class="filter-bar">
-          <span class="pill pill-gold">Dote de Origen: ${featNames || "Ver descripción"}</span>
+          ${featNames ? `<span class="pill pill-gold">Dote de Origen: ${featNames}</span>` : `<span class="pill">Rasgo de Trasfondo (${previewObj.division === "homebrew" ? "Homebrew" : "2014"})</span>`}
           <span class="pill">Competencias: ${(previewObj.skills || []).join(", ") || "Ver descripción"}</span>
           ${previewObj.tools?.length ? `<span class="pill">Herramientas: ${escapeHtml(previewObj.tools.join(", "))}</span>` : ""}
         </div>
@@ -979,6 +1370,7 @@ function renderOriginsStep(vp) {
             <button type="button" class="btn ${isSpecies ? "btn-crimson" : "btn-ghost"}" data-origin-mode="species">Especies (${comp.species.length})</button>
             <button type="button" class="btn ${!isSpecies ? "btn-crimson" : "btn-ghost"}" data-origin-mode="background">Trasfondos (${comp.backgrounds.length})</button>
           </div>
+          ${renderDivisionFilterBar("origins", searchPool)}
           <input type="search" id="origin-search-input" class="input-search" placeholder="Filtrar ${isSpecies ? "especies" : "trasfondos"}..." value="${escapeHtml(state.originSearch)}" />
         </div>
         <div class="browser-list">${listHtml}</div>
@@ -1060,6 +1452,10 @@ function renderOriginsStep(vp) {
     state.character.humanBonusOriginFeatId = e.target.value;
     renderAll();
   });
+  vp.querySelector("#sel-species-any-feat")?.addEventListener("change", (e) => {
+    state.character.speciesBonusFeatId = e.target.value;
+    renderAll();
+  });
   vp.querySelector("#sel-bg-origin-feat")?.addEventListener("change", (e) => {
     state.character.bgBonusOriginFeatId = e.target.value;
     renderAll();
@@ -1083,9 +1479,13 @@ function renderClassStep(vp) {
   const comp = filteredCompendium();
   const sh = state.sheet;
   const q = state.classSearch.trim().toLowerCase();
-  const classes = comp.classes.filter((c) => !q || c.name.toLowerCase().includes(q));
+  const searchPool = comp.classes.filter((c) => !q || c.name.toLowerCase().includes(q) || c.source.toLowerCase().includes(q));
+  const classes = searchPool.filter((c) => matchesDivision(c, "class"));
   const previewCls =
-    comp.classes.find((c) => c.id === state.previewClassId) || sh.cls || classes[0];
+    classes.find((c) => c.id === state.previewClassId) ||
+    comp.classes.find((c) => c.id === state.previewClassId) ||
+    sh.cls ||
+    classes[0];
   const isChosen = previewCls && state.character.classId === previewCls.id;
 
   const listHtml = classes
@@ -1100,7 +1500,7 @@ function renderClassStep(vp) {
             <div class="list-row-title">${active ? "★ " : ""}${escapeHtml(c.name)}</div>
             <div class="list-row-sub">d${c.hd} · Salv: ${(c.savingThrows || []).map((s) => s.toUpperCase()).join(", ")}${wmTag} · ${c.subclasses.length} subclases</div>
           </div>
-          <span class="pill-src">${escapeHtml(c.source)}</span>
+          ${renderSourceBadge(c.source, c.division)}
         </button>`;
     })
     .join("");
@@ -1344,10 +1744,12 @@ function renderClassStep(vp) {
               <div class="split-browser split-browser--nested">
                 <div class="browser-list-pane">
                   <div class="browser-toolbar">
+                    ${renderDivisionFilterBar("opt", pool)}
                     <input type="search" class="input-search" data-opt-search="${escapeHtml(gKey)}" placeholder="Buscar opción..." value="${escapeHtml(state.optSearchByGroup[gKey] || "")}" />
                   </div>
                   <div class="browser-list">
                     ${pool
+                      .filter((opt) => matchesDivision(opt, "opt"))
                       .map((opt) => {
                         const taken = countForOpt(opt.id);
                         const chk = checkOptionalFeaturePrereqs(opt, lvl, grp.selectedIds);
@@ -1357,7 +1759,7 @@ function renderClassStep(vp) {
                               <div class="list-row-title">${taken > 0 ? `★ ${taken > 1 ? `(${taken}x) ` : ""}` : !chk.ok ? "🔒 " : ""}${escapeHtml(opt.name)}</div>
                               <div class="list-row-sub">${escapeHtml(opt.prerequisiteText || "Nivel 1+ · Sin prerrequisito")}</div>
                             </div>
-                            <span class="pill-src">${escapeHtml(opt.source)}</span>
+                            ${renderSourceBadge(opt.source, opt.division)}
                           </button>`;
                       })
                       .join("")}
@@ -1370,7 +1772,7 @@ function renderClassStep(vp) {
                       ? `
                     <div class="panel-header">
                       <div>
-                        <h4 class="panel-title" style="font-size:17px;">${escapeHtml(previewOpt.name)} <span class="pill-src">${escapeHtml(previewOpt.source)}</span></h4>
+                        <h4 class="panel-title" style="font-size:17px;">${escapeHtml(previewOpt.name)} ${renderSourceBadge(previewOpt.source, previewOpt.division)}</h4>
                         <div style="font-size:12px;color:var(--text-muted);">
                           ${escapeHtml(previewOpt.prerequisiteText || "Disponible desde Nivel 1")}
                           ${previewOpt.repeatable ? " · <strong>Repetible</strong>" : ""}
@@ -1401,7 +1803,7 @@ function renderClassStep(vp) {
               <div class="panel-card" style="border-left:3px solid var(--accent-crimson);">
                 <div class="panel-header" style="margin-bottom:6px;">
                   <strong style="color:#ff9aa2;">Nivel ${lv} · ${escapeHtml(sf.name)} (${escapeHtml(sh.subclass.shortName)})</strong>
-                  <span class="pill-src">${escapeHtml(sf.source)}</span>
+                  ${renderSourceBadge(sf.source, sf.division)}
                 </div>
                 ${renderEntries(sf.entries)}
               </div>`);
@@ -1411,7 +1813,7 @@ function renderClassStep(vp) {
             <div class="panel-card">
               <div class="panel-header" style="margin-bottom:6px;">
                 <strong style="color:var(--accent-gold);">Nivel ${lv} · ${escapeHtml(f.name)}</strong>
-                <span class="pill-src">${escapeHtml(f.source)}</span>
+                ${renderSourceBadge(f.source, f.division)}
               </div>
               ${renderEntries(f.entries)}
             </div>`);
@@ -1422,7 +1824,7 @@ function renderClassStep(vp) {
     detailHtml = `
       <div class="panel-header">
         <div>
-          <h2 class="panel-title" style="font-size:21px;">${escapeHtml(previewCls.name)} <span class="pill-src">${escapeHtml(previewCls.source)}</span></h2>
+          <h2 class="panel-title" style="font-size:21px;">${escapeHtml(previewCls.name)} ${renderSourceBadge(previewCls.source, previewCls.division)}</h2>
           <div style="font-size:12.5px;color:var(--text-muted);">
             Dado de Golpe: <strong>d${previewCls.hd}</strong> · Tiradas de Salvación: <strong>${(previewCls.savingThrows || []).map((s) => s.toUpperCase()).join(", ")}</strong> ·
             Armaduras: ${(previewCls.armorProficiencies || []).join(", ") || "Ninguna"}
@@ -1456,10 +1858,10 @@ function renderClassStep(vp) {
               <select id="sel-subclass" class="input-select">
                 <option value="">-- Seleccionar ${escapeHtml(previewCls.subclassTitle || "Subclase")} --</option>
                 ${previewCls.subclasses
-                  .map(
-                    (sc) =>
-                      `<option value="${escapeHtml(sc.id)}" ${state.character.subclassId === sc.id ? "selected" : ""}>${escapeHtml(sc.name)} (${sc.source})</option>`
-                  )
+                  .map((sc) => {
+                    const divTag = getEntityDivision(sc) === "homebrew" ? "HB" : getEntityDivision(sc);
+                    return `<option value="${escapeHtml(sc.id)}" ${state.character.subclassId === sc.id ? "selected" : ""}>[${divTag}] ${escapeHtml(sc.name)} (${sc.source})</option>`;
+                  })
                   .join("")}
               </select>`
                 : `<div style="font-size:12.5px;color:var(--text-muted);">Sube a Nivel ${previewCls.subclassLevel} o superior para elegir subclase (${previewCls.subclasses.length} disponibles).</div>`
@@ -1500,7 +1902,8 @@ function renderClassStep(vp) {
     <div class="split-browser">
       <div class="browser-list-pane">
         <div class="browser-toolbar">
-          <input type="search" id="class-search-input" class="input-search" placeholder="Filtrar clases 2024..." value="${escapeHtml(state.classSearch)}" />
+          ${renderDivisionFilterBar("class", searchPool)}
+          <input type="search" id="class-search-input" class="input-search" placeholder="Filtrar clases (2024, 2014, Homebrew)..." value="${escapeHtml(state.classSearch)}" />
         </div>
         <div class="browser-list">${listHtml}</div>
       </div>
@@ -1873,11 +2276,16 @@ function renderAbilitiesStep(vp) {
     ? ABILITIES.map((a) => a.key)
     : sh.background?.allowedAbilities || ABILITIES.map((a) => a.key);
 
+  const hasRacial2014 = Boolean(sh.species?.racialAsi?.summary);
+  const useRacial2014 = hasRacial2014 && state.character.asiOriginMode === "racial2014";
+
   const cardsHtml = ABILITIES.map((ab) => {
     const k = ab.key;
     const b = sh.breakdown[k];
     const canBg = allowedBgAbs.includes(k);
     const curBgBonus = Number(state.character.bgAsiBonuses?.[k] || 0);
+    const fixedRacial = Number(sh.species?.racialAsi?.fixed?.[k] || 0);
+    const choiceRacial = Number(state.character.racialAsiChoices?.[k] || 0);
 
     let baseControl = "";
     if (method === "standard") {
@@ -1896,6 +2304,29 @@ function renderAbilitiesStep(vp) {
       baseControl = `<input type="number" min="3" max="20" class="input-text" style="text-align:center;" data-manual-ab="${k}" value="${b.base}" />`;
     }
 
+    const originBonusHtml = useRacial2014
+      ? `<div style="margin-top:4px;">
+          ${fixedRacial !== 0 ? `<span style="color:var(--accent-gold);font-weight:700;">Especie: ${fixedRacial > 0 ? `+${fixedRacial}` : fixedRacial}</span>` : ""}
+          ${
+            sh.species?.racialAsi?.choices?.length
+              ? `<select class="input-select" style="margin-top:4px;padding:3px 6px;font-size:12px;" data-racial-choice="${k}">
+                  <option value="0" ${choiceRacial === 0 ? "selected" : ""}>Extra +0</option>
+                  <option value="1" ${choiceRacial === 1 ? "selected" : ""}>Extra +1</option>
+                  <option value="2" ${choiceRacial === 2 ? "selected" : ""}>Extra +2</option>
+                </select>`
+              : fixedRacial === 0
+              ? `<span style="opacity:0.45;">+0</span>`
+              : ""
+          }
+        </div>`
+      : canBg
+      ? `<select class="input-select" style="margin-top:4px;padding:3px 6px;font-size:12px;" data-bg-bonus="${k}">
+          <option value="0" ${curBgBonus === 0 ? "selected" : ""}>+0</option>
+          <option value="1" ${curBgBonus === 1 ? "selected" : ""}>+1</option>
+          ${state.character.bgAsiMode === "2-1" ? `<option value="2" ${curBgBonus === 2 ? "selected" : ""}>+2</option>` : ""}
+        </select>`
+      : `<div style="margin-top:4px;opacity:0.45;">No elegible (+0)</div>`;
+
     return `
       <div class="ability-card">
         <div style="font-weight:700;color:var(--text-muted);font-size:12px;">${ab.name.toUpperCase()}</div>
@@ -1903,16 +2334,8 @@ function renderAbilitiesStep(vp) {
         <div class="ability-card-mod">${formatMod(b.mod)}</div>
         <div style="margin-bottom:8px;">${baseControl}</div>
         <div style="font-size:11.5px;color:var(--text-muted);border-top:1px solid var(--border-subtle);padding-top:6px;">
-          Trasfondo:
-          ${
-            canBg
-              ? `<select class="input-select" style="margin-top:4px;padding:3px 6px;font-size:12px;" data-bg-bonus="${k}">
-                  <option value="0" ${curBgBonus === 0 ? "selected" : ""}>+0</option>
-                  <option value="1" ${curBgBonus === 1 ? "selected" : ""}>+1</option>
-                  ${state.character.bgAsiMode === "2-1" ? `<option value="2" ${curBgBonus === 2 ? "selected" : ""}>+2</option>` : ""}
-                </select>`
-              : `<div style="margin-top:4px;opacity:0.45;">No elegible (+0)</div>`
-          }
+          ${useRacial2014 ? "Especie (2014):" : "Trasfondo:"}
+          ${originBonusHtml}
         </div>
         ${b.asiFeatBonus > 0 ? `<div style="margin-top:4px;font-size:11px;color:var(--accent-gold);">Dotes/ASI: +${b.asiFeatBonus}</div>` : ""}
       </div>`;
@@ -1991,23 +2414,31 @@ function renderAbilitiesStep(vp) {
   // Full 5e.tools Feat Browser at bottom
   const fq = state.featSearch.trim().toLowerCase();
   const targetSlotObj = sh.slotDefs.find((s) => s.slotKey === state.activeFeatSlotTarget);
-  const filteredFeats = comp.feats.filter((f) => {
+  const featSearchPool = comp.feats.filter((f) => {
     if (targetSlotObj && !targetSlotObj.categories.includes(f.category)) return false;
     if (!targetSlotObj && state.featCategoryFilter !== "ALL" && !f.category.startsWith(state.featCategoryFilter)) return false;
-    if (fq && !f.name.toLowerCase().includes(fq) && !f.categoryLabel.toLowerCase().includes(fq)) return false;
+    if (fq && !f.name.toLowerCase().includes(fq) && !f.categoryLabel.toLowerCase().includes(fq) && !f.source.toLowerCase().includes(fq)) return false;
     return true;
   });
+  const filteredFeats = featSearchPool.filter((f) => matchesDivision(f, "feats"));
 
   const previewFeat =
-    comp.feats.find((f) => f.id === state.previewFeatId) || filteredFeats[0] || comp.feats[0];
+    filteredFeats.find((f) => f.id === state.previewFeatId) ||
+    comp.feats.find((f) => f.id === state.previewFeatId) ||
+    filteredFeats[0] ||
+    comp.feats[0];
 
   vp.innerHTML = `
     <div class="panel-card">
       <div class="panel-header">
         <div>
-          <h2 class="panel-title">Puntuaciones de Característica (Reglas D&amp;D 2024)</h2>
+          <h2 class="panel-title">Puntuaciones de Característica (2024 · 2014 · Homebrew)</h2>
           <div style="font-size:12px;color:var(--text-muted);">
-            En D&amp;D 2024 tus mejoras iniciales (+2/+1 o +1/+1/+1) provienen de tu <strong>Trasfondo (${escapeHtml(sh.background?.name || "Ninguno")})</strong>.
+            ${
+              useRacial2014
+                ? `Aplicando Bono Racial Clásico 2014 de <strong>${escapeHtml(sh.species?.name || "")}</strong> (${escapeHtml(sh.species?.racialAsi?.summary || "")}).`
+                : `Mejoras iniciales (+2/+1 o +1/+1/+1) desde <strong>Trasfondo (${escapeHtml(sh.background?.name || "Ninguno")})</strong> / Regla Flexible Tasha.`
+            }
           </div>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -2017,13 +2448,25 @@ function renderAbilitiesStep(vp) {
             <option value="manual" ${method === "manual" ? "selected" : ""}>Dados 4d6 / Manual</option>
           </select>
           ${method === "manual" ? `<button type="button" class="btn btn-gold btn-sm" id="btn-roll-4d6">🎲 Tirar 4d6</button>` : ""}
-          <select id="sel-bg-mode" class="input-select" style="width:130px;">
-            <option value="2-1" ${state.character.bgAsiMode === "2-1" ? "selected" : ""}>Modo +2 / +1</option>
-            <option value="1-1-1" ${state.character.bgAsiMode === "1-1-1" ? "selected" : ""}>Modo +1 / +1 / +1</option>
-          </select>
-          <label style="font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;">
-            <input type="checkbox" id="chk-free-bg" ${state.character.bgAsiFreeUnlock ? "checked" : ""} /> Libre
-          </label>
+          ${
+            hasRacial2014
+              ? `<select id="sel-asi-origin" class="input-select" style="width:195px;">
+                  <option value="bg2024" ${!useRacial2014 ? "selected" : ""}>Origen 2024 / Tasha (+2/+1)</option>
+                  <option value="racial2014" ${useRacial2014 ? "selected" : ""}>Racial 2014 (${escapeHtml(sh.species.racialAsi.summary)})</option>
+                </select>`
+              : ""
+          }
+          ${
+            !useRacial2014
+              ? `<select id="sel-bg-mode" class="input-select" style="width:130px;">
+                  <option value="2-1" ${state.character.bgAsiMode === "2-1" ? "selected" : ""}>Modo +2 / +1</option>
+                  <option value="1-1-1" ${state.character.bgAsiMode === "1-1-1" ? "selected" : ""}>Modo +1 / +1 / +1</option>
+                </select>
+                <label style="font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;">
+                  <input type="checkbox" id="chk-free-bg" ${state.character.bgAsiFreeUnlock ? "checked" : ""} /> Libre
+                </label>`
+              : ""
+          }
         </div>
       </div>
       <div class="abilities-row">${cardsHtml}</div>
@@ -2076,7 +2519,7 @@ function renderAbilitiesStep(vp) {
     <div class="panel-card">
       <div class="panel-header">
         <h3 class="panel-title">
-          Catálogo de Dotes 2024 (${filteredFeats.length})
+          Catálogo de Dotes (${filteredFeats.length})
           ${targetSlotObj ? ` — Seleccionando para: <span style="color:#fff;">${escapeHtml(targetSlotObj.title)}</span>` : ""}
         </h3>
         ${targetSlotObj ? `<button type="button" class="btn btn-ghost btn-sm" id="btn-clear-slot-filter">Ver todas las categorías</button>` : ""}
@@ -2085,7 +2528,8 @@ function renderAbilitiesStep(vp) {
       <div class="split-browser split-browser--catalog">
         <div class="browser-list-pane">
           <div class="browser-toolbar">
-            <input type="search" id="feat-search-input" class="input-search" placeholder="Buscar dote (Alert, War Caster, Boon...)" value="${escapeHtml(state.featSearch)}" />
+            ${renderDivisionFilterBar("feats", featSearchPool)}
+            <input type="search" id="feat-search-input" class="input-search" placeholder="Buscar dote (Alert, War Caster, Sharpshooter, Boon...)" value="${escapeHtml(state.featSearch)}" />
             ${
               !targetSlotObj
                 ? `
@@ -2093,7 +2537,7 @@ function renderAbilitiesStep(vp) {
                 <option value="ALL" ${state.featCategoryFilter === "ALL" ? "selected" : ""}>Todas las Categorías (${comp.feats.length})</option>
                 <option value="O" ${state.featCategoryFilter === "O" ? "selected" : ""}>Dotes de Origen (Origin)</option>
                 <option value="PPact" ${state.featCategoryFilter === "PPact" ? "selected" : ""}>Pactos Planares (D&amp;D Beyond Drops)</option>
-                <option value="G" ${state.featCategoryFilter === "G" ? "selected" : ""}>Dotes Generales (Nv 4+)</option>
+                <option value="G" ${state.featCategoryFilter === "G" ? "selected" : ""}>Dotes Generales (2024 / 2014 / Homebrew)</option>
                 <option value="FS" ${state.featCategoryFilter === "FS" ? "selected" : ""}>Estilos de Combate (Fighting Style)</option>
                 <option value="EB" ${state.featCategoryFilter === "EB" ? "selected" : ""}>Dones Épicos (Epic Boon Nv 19+)</option>
                 <option value="D" ${state.featCategoryFilter === "D" ? "selected" : ""}>Marcas de Dragón / Dones Oscuros</option>
@@ -2110,7 +2554,7 @@ function renderAbilitiesStep(vp) {
                   <div class="list-row-title">${escapeHtml(f.name)}</div>
                   <div class="list-row-sub">${escapeHtml(f.categoryLabel)}${f.prerequisiteText ? ` · ${escapeHtml(f.prerequisiteText)}` : ""}</div>
                 </div>
-                <span class="pill-src">${escapeHtml(f.source)}</span>
+                ${renderSourceBadge(f.source, f.division)}
               </button>`
               )
               .join("")}
@@ -2122,7 +2566,7 @@ function renderAbilitiesStep(vp) {
               ? `
             <div class="panel-header">
               <div>
-                <h3 class="panel-title" style="font-size:18px;">${escapeHtml(previewFeat.name)} <span class="pill-src">${escapeHtml(previewFeat.source)}</span></h3>
+                <h3 class="panel-title" style="font-size:18px;">${escapeHtml(previewFeat.name)} ${renderSourceBadge(previewFeat.source, previewFeat.division)}</h3>
                 <div style="font-size:12px;color:var(--text-muted);">
                   Categoría: <strong>${escapeHtml(previewFeat.categoryLabel)}</strong>
                   ${previewFeat.prerequisiteText ? ` · Requisito: <strong>${escapeHtml(previewFeat.prerequisiteText)}</strong>` : ""}
@@ -2160,6 +2604,22 @@ function renderAbilitiesStep(vp) {
     }
     showToast("¡Tiradas 4d6 (descartando el menor) generadas!");
     renderAll();
+  });
+
+  vp.querySelector("#sel-asi-origin")?.addEventListener("change", (e) => {
+    state.character.asiOriginMode = e.target.value;
+    renderAll();
+  });
+
+  vp.querySelectorAll("[data-racial-choice]").forEach((sel) => {
+    sel.addEventListener("change", () => {
+      const k = sel.dataset.racialChoice;
+      state.character.racialAsiChoices = {
+        ...(state.character.racialAsiChoices || {}),
+        [k]: Number(sel.value || 0),
+      };
+      renderAll();
+    });
   });
 
   vp.querySelector("#sel-bg-mode")?.addEventListener("change", (e) => {
@@ -2363,17 +2823,21 @@ function renderSpellsStep(vp) {
   const sc = sh.spellcasting;
   const q = state.spellSearch.trim().toLowerCase();
 
-  const spells = comp.spells.filter((sp) => {
+  const spellSearchPool = comp.spells.filter((sp) => {
     if (state.spellClassOnly && sc?.spellListClass) {
       if (!(sp.classes || []).includes(sc.spellListClass)) return false;
     }
     if (state.spellLevelFilter !== "ALL" && sp.level !== Number(state.spellLevelFilter)) return false;
-    if (q && !sp.name.toLowerCase().includes(q) && !sp.school.toLowerCase().includes(q)) return false;
+    if (q && !sp.name.toLowerCase().includes(q) && !sp.school.toLowerCase().includes(q) && !sp.source.toLowerCase().includes(q)) return false;
     return true;
   });
+  const spells = spellSearchPool.filter((sp) => matchesDivision(sp, "spells"));
 
   const previewSp =
-    comp.spells.find((s) => s.id === state.previewSpellId) || spells[0] || comp.spells[0];
+    spells.find((s) => s.id === state.previewSpellId) ||
+    comp.spells.find((s) => s.id === state.previewSpellId) ||
+    spells[0] ||
+    comp.spells[0];
 
   const activeSpellIdSet = new Set(comp.spells.map((s) => s.id));
   const cantripSet = new Set((state.character.selectedCantripIds || []).filter((id) => activeSpellIdSet.has(id)));
@@ -2424,7 +2888,8 @@ function renderSpellsStep(vp) {
     <div class="split-browser split-browser--spells">
       <div class="browser-list-pane">
         <div class="browser-toolbar">
-          <input type="search" id="spell-search-input" class="input-search" placeholder="Buscar conjuro 2024 (Fireball, Shield, Healing Word...)" value="${escapeHtml(state.spellSearch)}" />
+          ${renderDivisionFilterBar("spells", spellSearchPool)}
+          <input type="search" id="spell-search-input" class="input-search" placeholder="Buscar conjuro (Fireball, Silvery Barbs, Shield...)" value="${escapeHtml(state.spellSearch)}" />
           <div class="toolbar-split">
             <select id="sel-spell-lvl" class="input-select">
               <option value="ALL" ${state.spellLevelFilter === "ALL" ? "selected" : ""}>Todos los Niveles</option>
@@ -2449,7 +2914,7 @@ function renderSpellsStep(vp) {
                     <div class="list-row-title">${isChosen ? "✦ " : ""}${escapeHtml(sp.name)}</div>
                     <div class="list-row-sub">${sp.level === 0 ? "Truco" : `Nv. ${sp.level}`} · ${escapeHtml(sp.school)} ${sp.concentration ? "· (C)" : ""} ${sp.ritual ? "· (R)" : ""}</div>
                   </div>
-                  <span class="pill-src">${escapeHtml(sp.source)}</span>
+                  ${renderSourceBadge(sp.source, sp.division)}
                 </button>`;
             })
             .join("")}
@@ -2462,7 +2927,7 @@ function renderSpellsStep(vp) {
             ? `
           <div class="panel-header">
             <div>
-              <h2 class="panel-title" style="font-size:20px;">${escapeHtml(previewSp.name)} <span class="pill-src">${escapeHtml(previewSp.source)}</span></h2>
+              <h2 class="panel-title" style="font-size:20px;">${escapeHtml(previewSp.name)} ${renderSourceBadge(previewSp.source, previewSp.division)}</h2>
               <div style="font-size:12.5px;color:var(--text-muted);">
                 ${previewSp.level === 0 ? `Truco de ${escapeHtml(previewSp.school)}` : `Conjuro de Nivel ${previewSp.level} (${escapeHtml(previewSp.school)})`}
                 ${previewSp.ritual ? " · Ritual" : ""}
@@ -2552,7 +3017,7 @@ function renderEquipmentStep(vp) {
   const sh = state.sheet;
   const q = state.itemSearch.trim().toLowerCase();
 
-  const items = comp.items.filter((it) => {
+  const itemSearchPool = comp.items.filter((it) => {
     if (state.itemCategoryFilter !== "ALL" && it.category !== state.itemCategoryFilter) return false;
     if (state.itemRarityFilter === "MUNDANE" && it.isMagic) return false;
     if (state.itemRarityFilter === "MAGIC" && !it.isMagic) return false;
@@ -2564,14 +3029,18 @@ function renderEquipmentStep(vp) {
     ) {
       return false;
     }
-    if (q && !it.name.toLowerCase().includes(q) && !(it.mastery || []).join(" ").toLowerCase().includes(q)) {
+    if (q && !it.name.toLowerCase().includes(q) && !(it.mastery || []).join(" ").toLowerCase().includes(q) && !it.source.toLowerCase().includes(q)) {
       return false;
     }
     return true;
   });
+  const items = itemSearchPool.filter((it) => matchesDivision(it, "items"));
 
   const previewIt =
-    comp.items.find((x) => x.id === state.previewItemId) || items[0] || comp.items[0];
+    items.find((x) => x.id === state.previewItemId) ||
+    comp.items.find((x) => x.id === state.previewItemId) ||
+    items[0] ||
+    comp.items[0];
 
   // Starting equipment packs from Class
   const classPacks = sh.cls?.startingEquipment?.defaultData?.[0] || {};
@@ -2589,7 +3058,7 @@ function renderEquipmentStep(vp) {
         <tr>
           <td>
             <strong>${escapeHtml(inv.item.name)}</strong>
-            <span class="pill-src">${escapeHtml(inv.item.source)}</span>
+            ${renderSourceBadge(inv.item.source, inv.item.division)}
             ${inv.item.isMagic ? `<span class="pill pill-gold" style="font-size:10px;">${escapeHtml(inv.item.rarity)}</span>` : ""}
           </td>
           <td>${escapeHtml(inv.item.category)}</td>
@@ -2678,6 +3147,7 @@ function renderEquipmentStep(vp) {
       <div class="split-browser split-browser--catalog">
         <div class="browser-list-pane">
           <div class="browser-toolbar">
+            ${renderDivisionFilterBar("items", itemSearchPool)}
             <input type="search" id="item-search-input" class="input-search" placeholder="Buscar objeto, arma o maestría (Longsword, Plate, Bag of Holding...)" value="${escapeHtml(state.itemSearch)}" />
             <div class="toolbar-split">
               <select id="sel-item-cat" class="input-select">
@@ -2719,7 +3189,7 @@ function renderEquipmentStep(vp) {
                     ${it.isMagic ? ` · ${it.rarity}` : it.valueGp ? ` · ${it.valueGp} GP` : ""}
                   </div>
                 </div>
-                <span class="pill-src">${escapeHtml(it.source)}</span>
+                ${renderSourceBadge(it.source, it.division)}
               </button>`
               )
               .join("")}
@@ -2732,7 +3202,7 @@ function renderEquipmentStep(vp) {
               ? `
             <div class="panel-header">
               <div>
-                <h3 class="panel-title" style="font-size:19px;">${escapeHtml(previewIt.name)} <span class="pill-src">${escapeHtml(previewIt.source)}</span></h3>
+                <h3 class="panel-title" style="font-size:19px;">${escapeHtml(previewIt.name)} ${renderSourceBadge(previewIt.source, previewIt.division)}</h3>
                 <div style="font-size:12.5px;color:var(--text-muted);">
                   ${escapeHtml(previewIt.category)} · Rareza: <strong>${escapeHtml(previewIt.rarity)}</strong>
                   ${previewIt.weight ? ` · Peso: ${previewIt.weight} lb` : ""}
@@ -3447,8 +3917,19 @@ function bindGlobalEvents() {
     if (window.innerWidth > 960) toggleSidebarDrawer(false);
   });
 
-  // Delegated click handler for 5e.tools inline {@spell}/{@item}/{@feat} links, dialog closes & nested sub-choices
+  // Delegated click handler for 5e.tools inline {@spell}/{@item}/{@feat} links, dialog closes, division filters & nested sub-choices
   document.addEventListener("click", (e) => {
+    const divChip = e.target.closest("[data-div-scope]");
+    if (divChip) {
+      const scope = divChip.dataset.divScope;
+      const val = divChip.dataset.divVal || "ALL";
+      if (scope && state.divisionFilters) {
+        state.divisionFilters[scope] = val;
+        renderMainViewport();
+      }
+      return;
+    }
+
     const refBtn = e.target.closest(".ref-link, [data-ref-type]");
     if (refBtn && refBtn.dataset.refType) {
       openRefDialog(refBtn.dataset.refType, refBtn.dataset.refName, refBtn.dataset.refSrc);

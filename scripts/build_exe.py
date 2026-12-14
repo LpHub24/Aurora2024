@@ -129,6 +129,13 @@ def build_standalone_pyinstaller() -> None:
         if s_file.is_file():
             shutil.copy2(s_file, dist_data / data_file)
 
+    dist_hb = dist_data / "homebrew"
+    dist_hb.mkdir(parents=True, exist_ok=True)
+    src_hb = ROOT_DIR / "data" / "homebrew"
+    if src_hb.is_dir():
+        for hb_file in src_hb.glob("*.json"):
+            shutil.copy2(hb_file, dist_hb / hb_file.name)
+
     for sub in ("saves", "pdfs", "roll20", "portraits"):
         sub_dir = DIST_APP_DIR / "characters" / sub
         sub_dir.mkdir(parents=True, exist_ok=True)
